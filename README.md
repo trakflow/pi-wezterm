@@ -1,89 +1,131 @@
 # Pi WezTerm for Windows
 
-**One [WezTerm](https://wezterm.org/) window for [Pi](https://pi.dev/), PowerShell and Bash. A local Linux sandbox for each project.**
+**Write code with [Pi](https://pi.dev/), run tests in Bash and open the same files in VS Code.** [WezTerm](https://wezterm.org/) puts Pi, Bash and PowerShell in one Windows terminal. Each project gets its own local Linux sandbox.
 
-[**Download for Windows**](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Quick start](#quick-start) · [Keyboard shortcuts](#keyboard-shortcuts) · [Daily Skills](#daily-skills) · [Field guide](docs/guide.md) · [Release notes](CHANGELOG.md)
+[**Download for Windows**](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Quick start](#quick-start) · [Fix a failing test](#fix-a-failing-test) · [Coding examples](docs/coding-examples.md) · [Daily Skills](#daily-skills) · [Keyboard shortcuts](#keyboard-shortcuts) · [Field guide](docs/guide.md) · [Release notes](CHANGELOG.md)
 
 ## The mission
 
-Keep your development work in reach, even when you switch projects, close the terminal or restart Windows.
+Switch projects without losing your place. Keep each checkout, its toolchain and its Pi sessions together. After a reboot, reopen the saved conversation and pick up from the files on disk.
 
-Ask Pi to fix a refund calculation. Open the file it mentions in your Windows editor, run the tests in Bash, then switch to another project while Pi finishes. Come back to the same checkout and conversation.
-
-One window can hold all of this at once.
-
-| Tab | Where it runs | What you can do there |
-| --- | --- | --- |
-| **PowerShell** | Windows | Manage projects with `piw` and use your local tools |
-| **Billing · Pi 1** | Billing sandbox | Work in the main checkout under `/work` |
-| **Billing · Pi 2** | Billing sandbox | Build a second feature on its own Git branch and worktree |
-| **Billing · Bash** | Billing sandbox | Run the project’s tests beside Pi |
-| **Store · Pi 1** | Store sandbox | Switch to another codebase with its own filesystem and access settings |
+| What you’re doing | Where to do it |
+| --- | --- |
+| Reproduce a failing CI job | Ask Pi to find the test command in the workflow. Press **Ctrl+Alt+→** to open Bash beside Pi and run it there |
+| Inspect a stack trace | **Ctrl+click** `src/parser.ts:42:7` in Pi to jump to the line and column in VS Code |
+| Get a second opinion on an uncommitted patch | **Ctrl+Alt+P** → **Review current files** |
+| Start an independent feature | **Ctrl+Alt+N** opens a writer in a separate worktree from the current Git commit |
+| Switch repositories | **Ctrl+Shift+O** opens the project picker. The first session can keep running |
 
 ## Quick start
 
-You’ll need **Windows 11 x64**, hardware virtualization, Windows Hypervisor Platform, WinGet, a Docker account with access to local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/install/) and a [Radius inference key](https://radius.earendil.com/o/-/api-keys).
+You’ll need **Windows 11 x64**, hardware virtualization, Windows Hypervisor Platform, WinGet, a Docker account with access to local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/install/) and a [Radius inference key](https://radius.earendil.com/o/-/api-keys). The sandbox supplies Node.js and Pi.
 
-1. [Download the release ZIP](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip), extract the entire folder and run **Install.cmd**. The installer checks WezTerm, Docker Sandboxes, PowerShell 7, Git and the shell tools. It leaves your personal WezTerm and PowerShell profiles alone.
-2. Open a **new** Windows terminal. Run `piw login` if you need to sign in to Docker, then run `piw doctor` to check the host.
-3. Run `piw`, select **Create project** and choose a name. Enter your Radius key at the hidden prompt. The first setup downloads Pi and its tools inside the sandbox.
+1. [Download the release ZIP](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip), extract the whole folder and run **Install.cmd**. The installer checks WezTerm, Docker Sandboxes, PowerShell 7, Git and the shell tools. It preserves your personal WezTerm and PowerShell profiles.
+2. In a **new Windows terminal**, run `piw login` if you need to sign in to Docker, then `piw doctor` to check the host.
+3. Run `piw`, choose **Create project** and give the sandbox a name. The example below uses `pager`. Enter your Radius key at the hidden prompt. Pi opens in an empty `/work` directory.
 
-For example, if you name the project `billing`, these commands work from a Windows tab.
+**Already have code?** [Clone your repository into the sandbox](docs/coding-examples.md#use-your-own-repository) and use its own test suite. You can also [try this repository’s search and editor tests](docs/coding-examples.md#try-this-repository).
 
-```powershell
-piw open billing
-piw sessions billing
-piw activity billing
-```
-
-**Ctrl+Alt+T** opens the picker when the terminal is closed and toggles the window once it’s running. [Installation details and hypervisor setup](docs/guide.md#install)
+**Ctrl+Alt+T** opens the picker or toggles the managed window. [Installation and hypervisor setup](docs/guide.md#install)
 
 > [!IMPORTANT]
-> Pi runs as **root inside the local sandbox**. Each project starts with a private Linux filesystem and no Windows workspace mount. Model requests still go to Radius and can incur charges. Windows protects the shared key for your user account. New projects reuse it unless you choose a [separate key](docs/guide.md#one-key-for-jev-and-chat).
+> Pi runs as **root inside the local sandbox**. The launcher mounts no Windows workspace. Model requests go to Radius and can incur charges. Windows protects the shared key for your user account. New projects reuse it unless you choose a [separate key](docs/guide.md#one-key-for-jev-and-chat).
+
+## Fix a failing test
+
+In a **new, empty project**, press **Ctrl+Alt+→** in Pi. A Bash pane opens on the right. Paste this example there. It uses Node’s built-in test runner and needs no packages.
+
+```bash
+cat > page.mjs <<'JS'
+export function page(items, number, size) {
+  const start = number * size
+  return items.slice(start, start + size)
+}
+JS
+
+cat > page.test.mjs <<'JS'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { page } from './page.mjs'
+
+test('page 1 starts with the first item', () => {
+  assert.deepEqual(page([10, 20, 30], 1, 2), [10, 20])
+})
+JS
+
+node --test page.test.mjs
+```
+
+The test fails. Page 1 returns `[30]` instead of `[10, 20]`. Click back into the **Pi pane** and give it this task.
+
+```text
+Fix page.mjs so page numbers start at 1. Keep the existing assertion.
+Add tests for the last partial page and a page past the end.
+Run node --test page.test.mjs and show the fix with a file:line reference.
+Leave the edits uncommitted and keep this local.
+```
+
+Run `node --test page.test.mjs` again in **Bash**. With the same input, pages 1, 2 and 3 should return `[10, 20]`, `[30]` and `[]`. **Ctrl+click** the file reference in Pi to inspect the fix, or press **Ctrl+Alt+E** to [open the folder in VS Code](docs/guide.md#open-the-project-in-vs-code-on-windows).
 
 ## Why this setup is bespoke
 
-### Windows on one side, the checkout on the other
+### Two writers or a reviewer
 
-The launcher keeps track of the project, session and working directory behind each pane. **Ctrl+Alt+E** opens that directory in VS Code over Remote SSH and reuses a connected project window. **Ctrl+click** on `src/invoices.ts:42:7` opens line 42, column 7. The same gesture on a web address opens your browser.
+Suppose you’re fixing pagination while a second session adds a CSV writer. The choice of tab determines which files Pi sees.
 
-Select text in Pi to copy it to the Windows clipboard. Right-click to paste. To give Pi a screenshot, copy it in Windows and press **Ctrl+Alt+V** in the sandbox tab. The launcher copies the image into `/root/piw-inbox` and pastes its guest path. This also works with regular files copied in Explorer.
+| Open from the current checkout | What the new session sees |
+| --- | --- |
+| **Ctrl+Alt+N** for another writer | A separate Git branch and worktree starting at the current commit. Uncommitted edits stay in the original checkout |
+| **Ctrl+Alt+P** → **Review current files** | The current files, including pending changes. Pi can inspect the diff and cite lines. Editing, shell commands and delegation are disabled in this tab |
+| **Ctrl+Alt+→** for a Bash split | A shell where you can run `pwd`, `git status --short` and the tests yourself |
 
-The [terminal configuration](app/appearance.lua) pairs Nightfox with 19 pt JetBrains Mono, a steady bar cursor and 6 px of padding. PowerShell and Bash get Starship prompts, zoxide for jumping between folders and fzf for fuzzy searches. The tab bar shows which side you’re on, the active project and Pi’s selected model.
+Make the first Git commit before opening a second writer. Outside Git, writers share the folder. Worktrees in one sandbox also share ports, databases and credentials. [Try two independent changes](docs/coding-examples.md#make-two-changes-in-parallel) · [Worktrees and review tabs](docs/guide.md#two-writers-or-a-shared-review)
 
-### A second writer or a second pair of eyes
+### Your Windows editor on the live checkout
 
-Suppose Pi is changing invoice totals and you want to work on CSV exports. From the first tab, press **Ctrl+Alt+N**. In a Git checkout with a commit, the second writer starts from the current commit in a separate worktree. Its changes stay out of the first writer’s files.
+**Ctrl+Alt+E** opens the focused directory over VS Code Remote SSH and reuses a connected project window. In Bash, `cd` into a subfolder first to open just that folder. **Ctrl+click** a file path in Pi to open the file, or a URL to open your browser.
 
-Want feedback on edits you haven’t committed? Press **Ctrl+Alt+P** and choose **Review current files**. The reviewer sees the pending edits and gets inspection tools. Outside Git, writers share the folder. Worktrees inside one sandbox also share ports, services and credentials. [How sessions and worktrees fit together](docs/guide.md#two-writers-or-a-shared-review)
+Select text in Pi to copy it to Windows. Right-click to paste. For a screenshot of a broken layout or a failing JSON fixture, copy the image or file in Windows and press **Ctrl+Alt+V** in a sandbox tab. The launcher transfers it to `/root/piw-inbox` and pastes the Linux path.
 
-### A model for each request
+The [terminal configuration](app/appearance.lua) pairs Nightfox with 19 pt JetBrains Mono, a steady bar cursor and 6 px of padding. PowerShell and Bash get Starship prompts, zoxide for jumping between folders and fzf for fuzzy searches.
 
-[Radius](https://radius.earendil.com/) gives Pi access to models through one account. The [router](guest/router.js) checks image support and available context before asking **Jev** to choose an eligible model. Look for **Jev → model name** in the status bar. Jev excludes `recursive/flint` because it repeatedly timed out in live tests. When Pi reports a timeout, Jev avoids the stalled model for a minute in that session. Use `/model` in Pi to make a manual choice.
+### Model choice, context and toolchains
 
-**Code Mode** lets Pi combine tool calls in JavaScript. For example, Pi can read a large test report and return just the failures to the conversation. **mise** gives each checkout its project runtimes and lets workers test with the same pinned versions. [Model routing](docs/guide.md#routing-and-code-mode) · [Project tools](docs/guide.md#project-tools-with-mise)
+[Radius](https://radius.earendil.com/) gives Pi access to models through one account. The [router](guest/router.js) checks image support and available context before **Jev** selects a model for each request. The tab bar shows **Jev → model name**. Use `/model` to choose manually. Automatic routing excludes `recursive/flint` and temporarily avoids a model after Pi reports a timeout.
+
+**Code Mode** lets Pi combine tool calls in JavaScript. Ask it to [summarise a large test report](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) so the conversation only needs the failing tests and relevant source lines.
+
+**mise** pins the runtimes used by your project and its workers. [Python and .NET in one checkout](docs/guide.md#python-and-net-in-one-checkout) · [Routing and Code Mode](docs/guide.md#routing-and-code-mode)
 
 ## Daily Skills
 
-Every Pi session has [Trakflow Daily Skills](https://github.com/trakflow/daily-skills). Describe the outcome and let Pi choose a skill, or ask for one by name.
+Describe a change in your own words and Pi can choose a [Trakflow Daily Skill](https://github.com/trakflow/daily-skills). To request a specific method, send one of these prompts in a Pi writer.
 
 ```text
-/skill:debug Find out why a retried refund appears twice on the statement.
-/skill:tdd Prove that replaying the same refund changes the balance only once.
-/skill:review Check the pending changes against the refund rules.
+/skill:debug Trace why page 1 skips the first two items. Reproduce it before editing.
+/skill:tdd Make page 0 throw a RangeError. Show the failing test before fixing page.mjs.
+/skill:review Check the pending diff for skipped or repeated items. Cite file and line.
 ```
 
-The release bundles 25 skills. The launcher checks for upstream changes daily. Run `piw skills billing` to refresh them immediately, then `/reload` in open Pi tabs.
-
-| When you want to… | Skills |
+| Coding task | Skills |
 | --- | --- |
-| Understand a system or learn a concept | `what` · `why` · `how` · `teach` · `guide` |
-| Work out what to build | `grill` · `survey` · `map` · `compare` · `challenge` |
-| Turn decisions into a plan | `solve` · `prototype` · `spec` · `tickets` · `triage` |
-| Change the code | `build` · `tdd` · `debug` · `refactor` · `improve` |
-| Check results and coordinate work | `prove` · `review` · `team` · `handoff` · `reflect` |
+| Trace a request through an unfamiliar codebase | `what` · `why` · `how` · `teach` · `guide` |
+| Decide how an API should behave | `grill` · `survey` · `map` · `compare` · `challenge` |
+| Turn a design into implementable changes | `solve` · `prototype` · `spec` · `tickets` · `triage` |
+| Implement, debug or optimise a change | `build` · `tdd` · `debug` · `refactor` · `improve` |
+| Verify a patch, coordinate workers or hand off a branch | `prove` · `review` · `team` · `handoff` · `reflect` |
 
-**Tintin** lets Pi delegate independent pieces of a larger job. An implementer gets a fresh context, a worktree and its own Jev routing. The coordinating Pi checks the returned commits, integrates them and tests the result. A small fix can stay in one session. Use `piw activity billing` to see which skills Pi opened and which workers it called. [Delegation and review](docs/guide.md#tintin-subagents)
+[Browse one coding prompt for each of the 25 skills](docs/coding-examples.md#coding-prompts-for-all-25-skills). The launcher checks for upstream changes daily. Run `piw skills pager` in PowerShell for an immediate refresh, then `/reload` in open Pi tabs.
+
+**Tintin** lets a Pi writer delegate independent changes. Each implementer gets fresh context, a Git worktree and its own Jev routing. The coordinator reviews the commits, integrates them and runs the combined tests. Small fixes usually stay in one session. [See a two-reviewer example](docs/coding-examples.md#ask-for-two-independent-reviews)
+
+In **Windows PowerShell**, replace `pager` with your project name. The picker is also available through `piw` if you forget the name.
+
+```powershell
+piw open pager       # Focus the project
+piw sessions pager   # Check each session’s folder, mode and claims
+piw activity pager   # See recent skills, tool calls and workers for Pi 1
+```
 
 ## Keyboard shortcuts
 
@@ -120,9 +162,9 @@ The release bundles 25 skills. The launcher checks for upstream changes daily. R
 | Integration | How to use it |
 | --- | --- |
 | Microsoft Learn MCP | Ask Pi to look up a Microsoft API or find a code example. Available by default |
-| Radius and Brave Search | Enable Radius search for your organisation. Use `piw brave` to save a Brave key and `piw mcp billing -Brave` to link an existing project. Jev can choose between configured providers |
-| Read-only GitHub MCP | Run `piw mcp billing -GitHub` to provide a scoped read token |
-| Git and GitHub CLI | Run `piw github login` once on Windows and `piw github connect billing` for each sandbox that needs the account |
+| Radius and Brave Search | Enable Radius search for your organisation. Use `piw brave` to save a Brave key and `piw mcp pager -Brave` to link an existing project. Jev can choose between configured providers |
+| Read-only GitHub MCP | Run `piw mcp pager -GitHub` to provide a scoped read token |
+| Git and GitHub CLI | Run `piw github login` once on Windows and `piw github connect pager` for each sandbox that needs the account |
 
 > [!NOTE]
 > Every process in a connected sandbox can use the permissions you grant. The [writer instructions](guest/pi-instructions.md) allow Pi to commit, merge and push requested changes. Say **“keep this local”** when you want the work to stay in the sandbox.
@@ -131,11 +173,11 @@ The release bundles 25 skills. The launcher checks for upstream changes daily. R
 
 ## Keep it current
 
-Run `piw version` to identify your launcher release and `piw doctor billing` to check a project. Pi and its packages check for updates on an idle launch after 24 hours. Active sessions stay running.
+Run `piw version` to identify your launcher release and `piw doctor pager` to check a project. Pi and its packages check for updates on an idle launch after 24 hours. Active sessions stay running.
 
 | What to update | Windows command or action |
 | --- | --- |
-| Pi, extensions, model catalogue and guest tools | `piw update billing` after quitting the project’s Pi sessions |
+| Pi, extensions, model catalogue and guest tools | `piw update pager` after quitting the project’s Pi sessions |
 | WezTerm, Docker Sandboxes and shell tools | `piw upgrade` |
 | The Pi WezTerm launcher itself | Extract the [latest release](https://github.com/trakflow/pi-wezterm/releases/latest) and run **Install.cmd** again |
 

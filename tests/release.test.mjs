@@ -15,16 +15,18 @@ test("the release notes identify the packaged launcher and its Windows ZIP", () 
   assert.ok(readme.includes("/releases/latest/download/Pi-WezTerm-Windows.zip"));
 });
 
-test("the README skill list matches the offline catalogue", () => {
+test("the README and coding examples each cover the offline skill catalogue exactly once", () => {
   const keys = Object.keys(JSON.parse(read("guest/daily-skills.json")));
-  const skills = keys.filter(key => /^skills\/[^/]+\/SKILL\.md$/.test(key)).map(key => key.split("/")[1]);
+  const skills = keys.filter(key => /^skills\/[^/]+\/SKILL\.md$/.test(key)).map(key => key.split("/")[1]).sort();
   const rows = readme.split("\n").filter(row => row.startsWith("| ") && row.includes(" · "));
   const names = rows.flatMap(row => [...row.matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
-  assert.deepEqual(names.sort(), skills.sort());
+  assert.deepEqual(names.sort(), skills);
+  const prompts = [...read("docs/coding-examples.md").matchAll(/^\| `\/skill:([a-z-]+)` \| \S/gm)];
+  assert.deepEqual(prompts.map(match => match[1]).sort(), skills);
 });
 
-test("links in the README, field guide and release notes resolve inside the package", () => {
-  for (const doc of ["README.md", "docs/guide.md", "CHANGELOG.md"]) {
+test("links in the README, examples, field guide and release notes resolve inside the package", () => {
+  for (const doc of ["README.md", "docs/coding-examples.md", "docs/guide.md", "CHANGELOG.md"]) {
     const source = read(doc).replace(/^```[\s\S]*?^```/gm, "");
     for (const [, href] of source.matchAll(/\]\(([^)]+)\)/g)) {
       if (/^https?:\/\//.test(href)) continue;

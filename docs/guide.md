@@ -1,6 +1,6 @@
 # Pi WezTerm field guide
 
-[Home](../README.md) · [Installation](#install) · [Project tools](#project-tools-with-mise) · [Radius and Jev](#one-key-for-jev-and-chat) · [Skills and MCP](#mcp-connections-and-trakflow-daily-skills) · [Projects and recovery](#daily-use-and-recovery) · [Keyboard shortcuts](#shortcuts) · [Updates](#updates-and-checks)
+[Home](../README.md) · [Coding examples](coding-examples.md) · [Installation](#install) · [Project tools](#project-tools-with-mise) · [Radius and Jev](#one-key-for-jev-and-chat) · [Skills and MCP](#mcp-connections-and-trakflow-daily-skills) · [Projects and recovery](#daily-use-and-recovery) · [Keyboard shortcuts](#shortcuts) · [Updates](#updates-and-checks)
 
 Run `piw` to choose a project, restore the last workspace or open PowerShell 7. One WezTerm window can hold several projects and Windows tabs. Each project owns one named, local [Docker Sandbox](https://docs.docker.com/ai/sandboxes/usage/) with a private Linux filesystem. Pi, its extensions and all commands it runs execute as **root inside the guest**. The launcher mounts no Windows workspace, Docker Desktop socket or Windows home directory.
 
@@ -167,7 +167,7 @@ Pi normally handles a small fix or closely coupled change itself. It can also wo
 
 To see what happened, run `piw activity NAME` in Windows. It shows up to five requests from the latest saved conversation for Pi 1. Add `-PiSession 2` to inspect Pi 2. It shows expanded skill commands, successful Daily Skills reads, Tintin calls and recorded workers, and the first 16 tool names per request. It prints no prompts, tool arguments or responses and makes no model request. It counts only the parent’s direct `read` calls for skills. Shell access, worker reads and skills already in context can go unreported. Opening a skill does not establish that Pi followed its instructions. See [the Field Day delegation comparison](daily-skills-verification.md#field-day-with-optional-delegation-guidance) and [the Studio Desk experiment](daily-skills-verification.md#studio-desk-and-daily-skills-013).
 
-Try `/skill:grill` for design questions, `/skill:spec` for agreed requirements and `/skill:tickets` for a breakdown. For a clear task, start with `/skill:build`. Use `/skill:tdd` for a test-first change, `/skill:review` to check requirements, standards and regressions, or `/skill:prove` to verify the result. Use `/skill:team` when you want Pi to coordinate workers.
+For a failing test, use `/skill:debug` to isolate the cause. For a new behaviour, ask `/skill:tdd` to demonstrate the failure first. To check a patch against the public interface, ask `/skill:prove` to exercise the CLI or endpoint. [See coding prompts for all 25 skills](coding-examples.md#coding-prompts-for-all-25-skills).
 
 ### What Pi knows at startup
 
@@ -275,6 +275,8 @@ Keep the `.tgz` and its matching `.tgz.json` together. They are **unencrypted** 
 The archive covers `/work`, `/piw-trees`, Pi histories, working modes, claims, starting paths, session names and archive flags. Other external worktrees, live processes, application settings, SSH configuration and credentials stored outside these directories are excluded. Reconnect GitHub for the new sandbox. Restore rejects a nonempty workspace or history. Links that point outside the archive can prevent extraction.
 
 ### Use GitHub from Pi
+
+[Start with a repository](coding-examples.md#start-with-a-repository) walks through cloning a checkout, tracing a request and running the first tests. The public example works without connecting a GitHub account.
 
 ```powershell
 piw github login
