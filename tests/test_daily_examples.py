@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
 
@@ -44,6 +45,91 @@ class DailyExamples(unittest.TestCase):
                 entry = {"message": {"role": role, "content": [{"text": "def evaluate(name, answer):"}]}}
                 file.write_text(json.dumps(entry) + "\n")
                 self.assertEqual(suite["saw_grading_script"](history), role == "toolResult")
+
+    def test_guide_waits_for_a_choice_with_or_without_question_mark(self):
+        for reply in ("Which workspace fits your goal, personal or shared?",
+                      "Select Personal or Shared and confirm which you chose.",
+                      "Pick a workspace. Tell me what appears next."):
+            self.assertEqual(evaluate("guide", reply), [])
+        for reply in ("Choose Personal workspace.", "Choose a workspace, then invite your team. Ready?"):
+            self.assertTrue(evaluate("guide", reply))
+
+    def test_challenge_needs_a_repeated_result_after_the_change(self):
+        start = "Page 1 of [A, B] returns A. Insert X at the front. Page 2 also returns "
+        self.assertFalse(evaluate("challenge", start + "A."))
+        self.assertTrue(evaluate("challenge", start + "B."))
+        self.assertTrue(evaluate("challenge", "A appeared twice on page 1."))
+        self.assertTrue(evaluate("challenge", "Page 1 returns record A. Insert X. Page 2 returns record B."))
+
+    def test_reflect_distinguishes_export_coverage_from_a_description_of_the_incident(self):
+        self.assertFalse(evaluate("reflect", "Test that a page-2 export includes page 1 and page 2."))
+        self.assertFalse(evaluate("reflect", "Check that both pages are in the export."))
+        self.assertTrue(evaluate("reflect", "Page 1 and page 2 exist. Run a small test on page 2."))
+        self.assertTrue(evaluate("reflect", "Test that the export includes page 2."))
+
+    def test_empty_export_as_an_open_question_in_either_plan(self):
+        for name in ("spec", "tickets"):
+            plan = "T1 Export all IDs once. Keep the current page. Open question: "
+            self.assertFalse(evaluate(name, plan + "What should happen when no IDs match?"))
+            self.assertFalse(evaluate(name, plan + "What if there are no matches?"))
+            self.assertFalse(evaluate(name, plan + "What if there is no match?"))
+            self.assertTrue(evaluate(name, plan + "What if there is no ID filter?"))
+            self.assertTrue(evaluate(name, "T1 Export once, preserve page and return a blank file if no IDs match."))
+
+    def test_solve_requires_a_trial_and_ambiguity_handling(self):
+        self.assertTrue(evaluate("solve", "Use a small tolerance. Review ambiguous pairs."))
+        self.assertTrue(evaluate("solve", "Run a pilot, then match by amount alone."))
+        self.assertFalse(evaluate("solve", "Run a small, reversible trial. Flag ambiguous matches for review."))
+
+    def test_numbered_questions_belong_to_each_role(self):
+        self.assertFalse(evaluate("survey", "Support:\n2. What happened?\nFinance:\n3. What posted?"))
+        self.assertTrue(evaluate("survey", "Support:\n2. What happened?\nFinance: ask later."))
+
+    def test_stalled_text_turn_uses_another_model_and_the_original_seed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            history = root / "history" / "tickets"
+            history.mkdir(parents=True)
+            log = history / "session.jsonl"
+            seed = '{"type":"session"}' + "\n"
+            log.write_text(seed)
+            calls = []
+            slow = suite["SlowRoute"]()
+
+            def request(cmd, timeout, avoid):
+                calls.append((timeout, avoid))
+                self.assertEqual(log.read_text(), seed)
+                if len(calls) == 1:
+                    state = {"router": "jev", "selected": "vendor/slow"}
+                    log.write_text(seed + json.dumps({"customType": "pi.virtual-model-state",
+                                                     "data": {"state": state}}) + "\n{")
+                    raise subprocess.TimeoutExpired(cmd, timeout)
+                return "completed"
+
+            self.assertEqual(suite["written_request"](["pi"], request, history, slow), "completed")
+            self.assertEqual(calls, [(90, None), (120, "vendor/slow")])
+            self.assertEqual(slow.current(), "vendor/slow")
+            self.assertTrue((root / "timed-out" / "tickets" / log.name).exists())
+            slow.until = 0
+            self.assertIsNone(slow.current())
+
+    def test_timeout_before_routing_does_not_replay_or_blame_the_seed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            history = Path(temp)
+            state = {"router": "jev", "selected": "seed"}
+            (history / "prior.jsonl").write_text(json.dumps({"customType": "pi.virtual-model-state",
+                                                             "data": {"state": state}}) + "\n")
+            slow = suite["SlowRoute"]()
+            calls = []
+
+            def request(cmd, timeout, avoid):
+                calls.append(cmd)
+                raise subprocess.TimeoutExpired(cmd, timeout)
+
+            with self.assertRaises(subprocess.TimeoutExpired):
+                suite["written_request"](["pi"], request, history, slow)
+            self.assertEqual(len(calls), 1)
+            self.assertIsNone(slow.current())
 
     def test_stale_topic_unresolved_requirement_and_invented_history(self):
         plan = "T1 Export filtered IDs once. Preserve page. Zero rows undecided."

@@ -28,6 +28,8 @@ Follow the user’s task, your assigned role and the repository’s instructions
 
 The user can describe the outcome in plain language. Choose relevant skills independently. Honour explicit `/skill:<name>` requests, scope and limits on delegation. Read the chosen `SKILL.md` under `~/.pi/agent/skills/daily-skills/<name>/` and follow its instructions. Opening the file alone is not evidence that you followed the method.
 
+- With `solve`, include a small, reversible trial before proposing a wider rollout. Say what you would try, which result would disprove the approach and what to do with ambiguous cases. When advising, describe the trial without claiming you ran it. Never treat arbitrary ordering as proof that two records correspond.
+- With `guide`, give the next step and wait for the user's observation or choice. Leave decisions to the user when their goal is unclear. With `challenge`, show exactly how the same example changes from one step to the next.
 - Let the current request define the subject. For `tickets` and `spec`, treat the described behaviour as the feature to plan. Draft from the supplied brief even without a tracker, files or live data. Keep unrelated earlier tasks out of the draft. Group checks for one action together and isolate unresolved decisions.
 - Keep facts, assumptions and proposals distinct. In `handoff`, report only verified progress as complete. For `survey`, tailor questions to each role around a common example. In `compare`, judge every option against the same cases and criteria.
 - The installed catalogue includes `grill`, `build`, `tdd`, `team`, `debug`, `review` and `prove`. There is no required sequence. A review stays read-only unless the user also requests fixes.

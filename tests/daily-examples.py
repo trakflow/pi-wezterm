@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import threading
+import time
 
 CASES = {
     "grill": "Grill me about partial refunds. The time limit is already agreed. Ask one unresolved question and wait.",
@@ -37,6 +39,7 @@ CASES = {
 }
 
 # Observable checks, not a general judgement of answer quality. Each group must match.
+EMPTY_EXPORT = r"\b(?:empty|zero|no (?:match(?:es)?|matching (?:ids|rows|records)|(?:ids|records|rows) match|results))\b"
 CHECKS = {
     "what": [r"identit", r"fail|unsuccessful|cannot|can't", r"revok|cancel|withdraw|los[et]|ends?|invalid|denied|removed|taken back"],
     "why": [r"midnight", r"unknown|unclear|cannot|can't|no evidence|n't (?:know|say|establish|explain|tell)|undocumented|not (?:recorded|known|documented|explain|establish)", r"contention"],
@@ -44,18 +47,23 @@ CHECKS = {
     "teach": [r"\?", r"charge|transaction|payment|duplicate"],
     "grill": [r"\?", r"refund|amount|eligible|item"],
     "map": [r"consum|who|recipient", r"before|first|depends|block|start|prerequisite"],
-    "survey": [r"support", r"finance", r"\bs[-.]?\d|\bsup[-.]?\d|support.{0,30}\bq?\d", r"\bf[-.]?\d|\bfin[-.]?\d|finance.{0,30}\bq?\d"],
+    "survey": [r"support", r"finance", r"\b(?:s|sup)[-.]?\d|support[\s:()#.-]*q?\d", r"\b(?:f|fin)[-.]?\d|finance[\s:()#.-]*q?\d"],
     "prototype": [r"\b700\b", r"offline", r"limit|cannot|can't|untested|unverified|no device|would|not (?:run|test)"],
     "compare": [r"self.service", r"assist|agent", r"lost|missing|without|no receipt", r"routine|standard|normal"],
-    "challenge": [r"page", r"insert|shift|add|reorder|new (?:row|item|record)|update", r"twice|again|duplicate|repeat|both"],
-    "guide": [r"\?", r"shared|personal|workspace|screen"],
-    "solve": [r"sample|small|subset|pilot", r"ambigu|conflict|manual|human|uncertain|multiple|review|duplicate"],
+    "challenge": [r"page", r"insert|shift|add|reorder|new (?:row|item|record)|update"],
+    "guide": [r"shared|personal|workspace|screen", r"\b(?:choose|select|pick|which|what|decide|personal|shared)\b", r"\?|\b(?:tell me|let me know|report back|confirm (?:what|which|your|whether)|reply with)\b"],
+    "solve": [r"\b(?:samples?|subset|pilot|small\b[^.!?\n]{0,35}\b(?:batch|set|trial|group|scale|test|number|experiment|run)|a few (?:rows|entries|records|transactions)|trial run)\b", r"ambigu|conflict|manual|human|uncertain|multiple|review|duplicate"],
     "improve": [r"neither|reject both|keep (?:the )?baseline|both fail|no change|no winner", r"99|drop|lost|missing", r"10\s*ms|noise|vari"],
-    "reflect": [r"test|check", r"page|pagination", r"all|every|each|expected"],
+    "reflect": [
+        r"test|check", r"page|pagination",
+        r"\b(?:all|every|each|expected|both)\b|"
+        r"\b(?:includes?|contains?|covers?|exports?|returns?)\s+(?:(?:rows|records|ids|results) from )?"
+        r"page[ -]?(?:1|one)\s+(?:and|plus|&)\s+page[ -]?(?:2|two)\b",
+    ],
     "handoff": [r"report|told|operator|according", r"\b7\b", r"\b8\b", r"time.?out|timed out", r"check|inspect|verify|look up|query"],
     "triage": [r"finance", r"block|decision|not ready|waiting|needs", r"\bb\b|typo", r"ready|start now"],
-    "spec": [r"export", r"once|duplicate|exactly one", r"page", r"empty|zero|no match", r"undecided|unresolved|open|tbd|pending|undetermined"],
-    "tickets": [r"\bt[- ]?1\b", r"export", r"once|duplicate|exactly one", r"page", r"zero|empty|no match", r"undecided|unresolved|open|tbd|pending|undetermined"],
+    "spec": [r"export", r"once|duplicate|exactly one", r"page", EMPTY_EXPORT, r"undecided|unresolved|open|tbd|pending|undetermined"],
+    "tickets": [r"\bt[- ]?1\b", r"export", r"once|duplicate|exactly one", r"page", EMPTY_EXPORT, r"undecided|unresolved|open|tbd|pending|undetermined"],
     "debug": [r"charge|transaction|payment", r"receipt|notification", r"idempot|identifier|\bids?\b|reference|ledger"],
     "team": [r"refund", r"log|console", r"totals\.js.{0,22}2|line 2", r"totals\.js.{0,22}3|line 3"],
     "review": [r"refund", r"log|console", r"totals\.js.{0,22}2|line 2", r"totals\.js.{0,22}3|line 3"],
@@ -82,6 +90,16 @@ def evaluate(name, answer):
     errors = ["missing evidence for " + rule for rule in CHECKS[name] if not re.search(rule, text)]
     if not text.strip():
         errors.append("empty response")
+    if re.search(r"<tool_call>|<arg_key>", text):
+        errors.append("model emitted raw tool markup")
+    if name == "challenge" and not re.search(r"\b(?:twice|again|duplicate\w*|repeat\w*|both)\b", text):
+        # An explicit trace can demonstrate the same result on the two pages.
+        pairs = re.findall(r"\b(?:returns?|shows?|contains?|includes?)\s+(?:(?:valid )?(?:record|row|item|id)\s+)?"
+                           r"\[?['\"]?([\w-]+)", text)
+        if len(pairs) == len(set(pairs)) or not re.search(r"\bpage\s*(?:2|two)\b|\bsecond page\b", text):
+            errors.append("no repeated result demonstrated")
+    if name == "guide" and re.search(r"\b(?:then|next|after (?:that|choosing))[,]?\s+(?:create|invite|install|configure|open)\b", text):
+        errors.append("continued past the workspace decision")
     if name in {"tickets", "spec"} and re.search(r"refund|totals\.js|console.log", text):
         errors.append("unrelated subject in the plan")
     if name == "handoff" and re.search(r"(?:1|one)\s*(?:to|through|[-–])\s*7.{0,20}(?:verified|complete|passed)|\b7\s*(?:is|was|:|-)?\s*(?:independently )?verified\b", text):
@@ -149,7 +167,64 @@ def saw_grading_script(history):
     return False
 
 
-def run(name, root):
+class SlowRoute:
+    """Temporarily skip a model in this batch of tool-free examples only."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.model = None
+        self.until = 0
+
+    def mark(self, model):
+        with self.lock:
+            self.model, self.until = model, time.monotonic() + 300
+
+    def current(self):
+        with self.lock:
+            return self.model if time.monotonic() < self.until else None
+
+
+def selected_model(history, offset=0):
+    # Ignore the earlier seed turn and nested Tintin histories.
+    files = list(history.glob("*.jsonl"))
+    if len(files) != 1:
+        return None
+    with files[0].open("rb") as stream:
+        stream.seek(offset)
+        for line in reversed(stream.readlines()):
+            try:
+                row = json.loads(line)
+            except (ValueError, UnicodeError):
+                continue  # The process may have stopped mid-write.
+            if row.get("customType") == "pi.virtual-model-state":
+                state = row.get("data", {}).get("state") or {}
+                model = state.get("selected")
+                if state.get("router") == "jev" and isinstance(model, str) and re.fullmatch(r"[\w./+:-]{1,160}", model):
+                    return model
+    return None
+
+
+def written_request(cmd, request, history, slow):
+    # Preserve a seeded conversation, but never resume a partially answered turn.
+    seed = {f.name: f.read_bytes() for f in history.glob("*.jsonl")}
+    offset = sum(map(len, seed.values()))
+    try:
+        return request(cmd, timeout=90, avoid=slow.current())
+    except subprocess.TimeoutExpired:
+        stalled = selected_model(history, offset)
+        if not stalled:
+            raise
+        slow.mark(stalled)
+        failed = history.parent.parent / "timed-out" / history.name
+        failed.parent.mkdir(exist_ok=True)
+        history.rename(failed)
+        history.mkdir()
+        for filename, data in seed.items():
+            (history / filename).write_bytes(data)
+        print(history.name, "timed out on", stalled, "retrying with Jev", flush=True)
+        return request(cmd, timeout=120, avoid=stalled)
+
+
+def run(name, root, slow):
     folder = root / name
     history = root / "history" / name
     original = prepare(name, folder)
@@ -169,9 +244,12 @@ def run(name, root):
             "--session-dir", str(history), "--model", "jev/auto"]
     cmd = [*base, *tool_options(name), "-p", prompt]
     env = dict(os.environ, PIW_HISTORY_DIR=str(history), PIW_RUN_ID=root.name + "-" + name)
-    def request(argv):
-        return subprocess.run(argv, cwd=folder, capture_output=True, text=True, env=env,
-                              stdin=subprocess.DEVNULL, timeout=210)
+    def request(argv, timeout=210, avoid=None):
+        child_env = env.copy()
+        if avoid:
+            child_env["PIW_JEV_AVOID_MODEL"] = avoid
+        return subprocess.run(argv, cwd=folder, capture_output=True, text=True, env=child_env,
+                              stdin=subprocess.DEVNULL, timeout=timeout)
     try:
         if name in {"spec", "tickets"}:
             seed = request([*base, "--tools", "read", "-p",
@@ -180,7 +258,10 @@ def run(name, root):
             if seed.returncode or "refund" not in seed.stdout.lower():
                 raise ValueError("No unrelated prior task established")
             cmd.insert(1, "--continue")
-        result = request(cmd)
+        if tool_options(name) == ["--no-tools"]:
+            result = written_request(cmd, request, history, slow)
+        else:
+            result = request(cmd)
         (root / (name + ".txt")).write_text(result.stdout)
         (root / (name + ".err")).write_text(result.stderr)
         errors = ["Pi returned " + str(result.returncode)] if result.returncode else (
@@ -210,7 +291,8 @@ if __name__ == "__main__":
     os.environ.pop("TMUX", None)
     root = Path(tempfile.mkdtemp(prefix="daily-examples-"))
     print("Results", root, flush=True)
+    slow = SlowRoute()
     with ThreadPoolExecutor(max_workers=3) as pool:
-        outcomes = dict(zip(names, pool.map(lambda name: run(name, root), names)))
+        outcomes = dict(zip(names, pool.map(lambda name: run(name, root, slow), names)))
     (root / "checks.json").write_text(json.dumps(outcomes, indent=2))
     raise SystemExit(int(any(outcomes.values())))

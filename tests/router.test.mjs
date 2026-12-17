@@ -69,6 +69,24 @@ test("long tool history constrains routing without including the tool output", a
   await assert.rejects(route({reason:"user",messages}), /compact/);
 });
 
+test("a timeout cools only the failed route, and a new process can skip a stalled model", async t => {
+  const {available, calls, route} = fixture(t);
+  const old = process.env.PIW_JEV_AVOID_MODEL;
+  t.after(() => {
+    if (old === undefined) delete process.env.PIW_JEV_AVOID_MODEL;
+    else process.env.PIW_JEV_AVOID_MODEL = old;
+  });
+  process.env.PIW_JEV_AVOID_MODEL = available[1].id;
+  await route({reason: "user", messages: []});
+  assert.equal(Object.keys(calls[0].input.questions.tier.criteria).length, 2);
+  assert.ok(!Object.values(calls[0].input.questions.tier.criteria).some(v => v.startsWith(available[1].id)));
+  delete process.env.PIW_JEV_AVOID_MODEL;
+  await route({reason: "retry", messages: [], failed: {model: available[0], message: {errorMessage: "Request timed out"}}});
+  assert.equal(calls[1].input.state.failure, "unavailable");
+  assert.deepEqual(Object.values(calls[1].input.questions.tier.criteria), original.slice(1));
+  assert.equal(available.length, 3);
+});
+
 test("a 429 temporarily removes only the failed model from Jev choices", async t => {
   const {available, calls, route}=fixture(t);
   const model=available[0];

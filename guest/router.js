@@ -113,7 +113,7 @@ function retryCategory(failed) {
   const message = failed?.message?.errorMessage ?? "";
   if (/context[_ ](?:length|window|limit|overflow)|too many (?:input )?tokens|prompt (?:is )?too long/i.test(message)) return "context";
   if (/\b429\b|rate[_ -]?limit|too many requests/i.test(message)) return "rate-limit";
-  if (/\b(?:502|503|504)\b|overloaded|temporarily unavailable/i.test(message)) return "unavailable";
+  if (/\b(?:408|502|503|504|ETIMEDOUT|timeout)\b|timed out|overloaded|temporarily unavailable/i.test(message)) return "unavailable";
   return "other";
 }
 
@@ -203,6 +203,12 @@ export function registerRouter(pi, emit) {
           (model.contextWindow > 0 && model.contextWindow < state.estimatedInputTokens + reserve)) {
         models.delete(label);
       }
+    }
+    // A deadline in a separate Pi process cannot populate this session's cooldown.
+    // Let a bounded, read-only retry exclude its stalled model without changing the catalogue.
+    const avoid = process.env.PIW_JEV_AVOID_MODEL;
+    if (validId(avoid)) {
+      for (const [label, model] of models) if (model.id === avoid) models.delete(label);
     }
     if (!models.size) throw Error("No available model fits this request. Try /compact, wait a minute or choose /model.");
     const choices = Object.fromEntries([...models].map(([label, model]) => [label, describeModel(label, model)]));

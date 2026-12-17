@@ -59,7 +59,7 @@ Want feedback on edits you haven’t committed? Press **Ctrl+Alt+P** and choose 
 
 ### A model for each request
 
-[Radius](https://radius.earendil.com/) gives Pi access to models through one account. The [router](guest/router.js) checks image support and available context before asking **Jev** to choose an eligible model. Look for **Jev → model name** in the status bar. Use `/model` in Pi to make a manual choice.
+[Radius](https://radius.earendil.com/) gives Pi access to models through one account. The [router](guest/router.js) checks image support and available context before asking **Jev** to choose an eligible model. Look for **Jev → model name** in the status bar. When Pi reports a timeout, Jev avoids the stalled model for a minute in that session. Use `/model` in Pi to make a manual choice.
 
 **Code Mode** lets Pi combine tool calls in JavaScript. For example, Pi can read a large test report and return just the failures to the conversation. **mise** gives each checkout its project runtimes and lets workers test with the same pinned versions. [Model routing](docs/guide.md#routing-and-code-mode) · [Project tools](docs/guide.md#project-tools-with-mise)
 

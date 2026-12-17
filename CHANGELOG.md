@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.1 — 2026-12-17
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.1/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Restart idle Pi sessions to load the updated router and instructions.
+
+- When Pi reports a model timeout, Jev avoids that model for one minute in the session.
+- The live skill tests can retry a stalled written answer once with a different model. They preserve prior context, keep the incomplete attempt for inspection and never replay a tool-using task.
+- Pi’s `solve` guidance calls for a small, reversible trial with an explicit failure condition. The `guide` and `challenge` instructions emphasise waiting for the user and showing a concrete sequence.
+- The checks recognise a request for confirmation phrased as an instruction, a repeated result shown across two pages and numbered survey questions under role headings. They also recognise explicit page coverage and open questions about filters that match no IDs.
+
+[How the live checks work](docs/guide.md#updates-and-checks)
+
 ## v0.1.0 — 2026-12-17
 
 First public Windows release of Pi WezTerm. [Download the installer ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.0/Pi-WezTerm-Windows.zip) and extract it before running **Install.cmd**.
