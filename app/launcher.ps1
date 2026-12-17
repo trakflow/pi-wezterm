@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [Parameter(Position=0)][ValidateSet('open','fresh','quick','pick','setup','login','key','brave','purge','welcome','mcp','agents','skills','skills-status','attach','host','shell','code','update','upgrade','doctor','startup','nostartup','list','help','sessions','activity','stop','relocate','archive','unarchive','github','backup','restore','rollback')]
+    [Parameter(Position=0)][ValidateSet('open','fresh','quick','pick','setup','login','key','brave','purge','welcome','mcp','agents','skills','skills-status','attach','host','shell','code','update','upgrade','doctor','startup','nostartup','list','help','version','sessions','activity','stop','relocate','archive','unarchive','github','backup','restore','rollback')]
     [string]$Command = 'open',
     [Parameter(Position=1)][ValidatePattern('\A[a-z][a-z0-9-]{0,35}\z')][string]$Name = '',
     [Parameter(Position=2)][ValidatePattern('\A[a-z][a-z0-9-]{0,35}\z')][string]$Project,
@@ -40,6 +40,11 @@ if (($Command -eq 'restore') -ne [bool]$BackupFile) { throw 'Use piw restore NAM
 if ($Command -in 'backup','restore','rollback' -and !$Name) { throw "Provide the project name for piw $Command." }
 if ($Project -and $Command -ne 'github') { throw 'Unexpected additional project name.' }
 if ($Directory -and $Command -ne 'relocate') { throw 'Use -Directory with piw relocate.' }
+if ($Command -eq 'version') {
+    if ($Name) { throw 'Use piw version without a project name.' }
+    Get-PiwVersion
+    return
+}
 if ($Command -eq 'github') {
     $GitHubAction = if ($Name) { $Name } else { 'status' }
     if ($GitHubAction -notin 'login','status','connect','disconnect') { throw 'Use piw github login, status, connect or disconnect.' }
@@ -395,6 +400,7 @@ piw skills [name]             Refresh Trakflow Daily Skills for all sessions in 
 piw skills-status [name]      Show revision, available updates, integrity and last successful refresh
 piw update [name]             Update Pi, extensions and catalogs while Pi is idle
 piw upgrade                   Update sbx, WezTerm and the shell tools
+piw version                   Show the installed Pi WezTerm release
 piw doctor [name]             Check host prerequisites and guest if configured
 piw startup|nostartup [name]  Enable or disable reconnect at Windows sign-in
 '@
@@ -452,6 +458,7 @@ if ($Command -eq 'key') {
     return
 }
 if ($Command -eq 'doctor') {
+    Get-PiwVersion
     $terminal = Get-PiwTerminal
     & $terminal --version
     $shell = Get-PiwShell

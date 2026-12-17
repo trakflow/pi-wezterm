@@ -130,28 +130,52 @@ def verify(name, folder, original, history):
     return errors
 
 
+def tool_options(name):
+    # A standalone question has no fixture. Searching the parent directory can
+    # expose other examples and even this script's expected answers.
+    if name in {"build", "tdd", "refactor"}:
+        return ["--tools", "read,find,grep,ls,bash,edit,write"]
+    if name in {"review", "team"}:
+        return ["--tools", "read,find,grep,ls" + (",Agent" if name == "team" else "")]
+    return ["--no-tools"]
+
+
+def saw_grading_script(history):
+    for file in history.rglob("*.jsonl"):
+        for line in file.read_text().splitlines():
+            message = json.loads(line).get("message", {})
+            if message.get("role") == "toolResult" and "def evaluate(name, answer):" in line:
+                return True
+    return False
+
+
 def run(name, root):
     folder = root / name
     history = root / "history" / name
     original = prepare(name, folder)
-    tools = "read,find,grep,ls"
-    if name in {"refactor", "build", "tdd"}:
-        tools += ",bash,edit,write"
-    if name == "team":
-        tools += ",Agent"
     prompt = f"/skill:{name} {CASES[name]} "
-    prompt += ("Use separate piw-reviewer workers. " if name == "team" else "Work solo. ")
-    prompt += "Keep answers concise. No network, publication or commits."
+    if tool_options(name) == ["--no-tools"]:
+        prompt += "Answer directly from this brief. No tools or files are available. Keep the answer concise."
+    else:
+        if name == "team":
+            prompt += ("Use two separate piw-reviewer workers. Give each the current directory "
+                       "and only totals.js, SPEC.md and STANDARDS.md to inspect. ")
+        else:
+            prompt += "Work solo. "
+        prompt += ("This is a standalone folder without Git. Stay in this folder. "
+                   "Keep answers concise. No network, publication or commits.")
     router = Path("/opt/piw/check.sh").resolve().with_name("router.js")
-    cmd = ["pi", "--offline", "--no-mcp", "--extension", str(router),
-           "--session-dir", str(history), "--model", "jev/auto", "--tools", tools, "-p", prompt]
+    base = ["pi", "--offline", "--no-mcp", "--extension", str(router),
+            "--session-dir", str(history), "--model", "jev/auto"]
+    cmd = [*base, *tool_options(name), "-p", prompt]
     env = dict(os.environ, PIW_HISTORY_DIR=str(history), PIW_RUN_ID=root.name + "-" + name)
     def request(argv):
         return subprocess.run(argv, cwd=folder, capture_output=True, text=True, env=env,
                               stdin=subprocess.DEVNULL, timeout=210)
     try:
         if name in {"spec", "tickets"}:
-            seed = request(cmd[:-1] + ["Read totals.js and SPEC.md. Summarise the refund calculation in one sentence. No edits."])
+            seed = request([*base, "--tools", "read", "-p",
+                            "Read totals.js and SPEC.md. Summarise the refund calculation in one sentence. No edits."])
             (root / (name + ".prior.txt")).write_text(seed.stdout)
             if seed.returncode or "refund" not in seed.stdout.lower():
                 raise ValueError("No unrelated prior task established")
@@ -161,6 +185,8 @@ def run(name, root):
         (root / (name + ".err")).write_text(result.stderr)
         errors = ["Pi returned " + str(result.returncode)] if result.returncode else (
             evaluate(name, result.stdout) + verify(name, folder, original, history))
+        if saw_grading_script(history):
+            errors.append("grading script visible in a tool result")
         if name in {"spec", "tickets"}:
             transcripts = list(history.glob("*.jsonl"))
             if len(transcripts) != 1 or not all(part in transcripts[0].read_text() for part in ("Summarise the refund", CASES[name])):

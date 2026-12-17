@@ -4,6 +4,8 @@ param([switch]$Plan, [switch]$Offline, [switch]$Upgrade)
 . "$PSScriptRoot\app\windows.ps1"
 . "$PSScriptRoot\app\install-shell.ps1"
 $ProgressPreference = 'SilentlyContinue'
+$launcherVersion = Get-PiwVersion
+Write-Output $launcherVersion
 if ([Environment]::OSVersion.Version.Build -lt 22000 -or ![Environment]::Is64BitOperatingSystem) {
     throw 'Local Docker Sandboxes needs 64-bit Windows 11.'
 }
@@ -103,7 +105,9 @@ foreach ($file in 'session.sh','mise.sh','instructions.mjs','pi-instructions.md'
     $text = [IO.File]::ReadAllText((Join-Path "$PSScriptRoot\guest" $file)).Replace([string][char]13,'')
     Write-PiwFile (Join-Path $Guest $file) $text
 }
-if ($PSScriptRoot -ne $Root) { Copy-Item -LiteralPath "$PSScriptRoot\install.ps1" -Destination $Root -Force }
+if ($PSScriptRoot -ne $Root) {
+    Copy-Item -LiteralPath "$PSScriptRoot\install.ps1","$PSScriptRoot\VERSION" -Destination $Root -Force
+}
 $userPath = [string][Environment]::GetEnvironmentVariable('Path','User')
 if (($userPath -split ';') -notcontains $App) {
     [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $App).TrimStart(';'), 'User')

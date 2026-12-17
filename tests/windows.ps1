@@ -149,8 +149,15 @@ try {
     [IO.File]::Delete($example)
     Write-Output 'OK SHA-256 in Windows PowerShell with a literal path'
     Copy-Item -LiteralPath "$source\app","$source\guest" -Destination $rootDir -Recurse
+    Copy-Item -LiteralPath "$source\VERSION" -Destination $rootDir
     Copy-Item -LiteralPath "$original\PiWezTerm\shell.json" -Destination $rootDir
     $entry = "$rootDir\app\launcher.ps1"
+    $expectedVersion = [IO.File]::ReadAllText("$source\VERSION").Trim()
+    $versionOutput = @(& $WindowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $entry version)
+    if ($LASTEXITCODE -or $versionOutput.Count -ne 1 -or $versionOutput[0] -cne "Pi WezTerm v$expectedVersion") {
+        throw 'Expected the launcher release version, independent of the installed terminal and project state.'
+    }
+    Write-Output 'OK launcher version in an empty installation'
     $trace = "$work\calls.txt"
     $testLink = "$work\fake.lnk"
     Set-Content "$work\sbx.ps1" @'

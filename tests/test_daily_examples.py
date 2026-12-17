@@ -22,6 +22,29 @@ class DailyExamples(unittest.TestCase):
             if suite["CHECKS"][name]:
                 self.assertTrue(evaluate(name, "Done."))
 
+    def test_written_answers_cannot_search_other_examples(self):
+        for name in suite["CASES"]:
+            options = suite["tool_options"](name)
+            if name in {"build", "tdd", "refactor"}:
+                self.assertIn("edit", options[1].split(","))
+            elif name in {"review", "team"}:
+                tools = options[1].split(",")
+                self.assertEqual(name == "team", "Agent" in tools)
+                self.assertNotIn("edit", tools)
+            else:
+                self.assertEqual(options, ["--no-tools"])
+
+    def test_detect_grading_script_in_nested_worker_results(self):
+        with tempfile.TemporaryDirectory() as temp:
+            history = Path(temp)
+            worker = history / "worker"
+            worker.mkdir()
+            file = worker / "example.jsonl"
+            for role in ("assistant", "toolResult"):
+                entry = {"message": {"role": role, "content": [{"text": "def evaluate(name, answer):"}]}}
+                file.write_text(json.dumps(entry) + "\n")
+                self.assertEqual(suite["saw_grading_script"](history), role == "toolResult")
+
     def test_stale_topic_unresolved_requirement_and_invented_history(self):
         plan = "T1 Export filtered IDs once. Preserve page. Zero rows undecided."
         self.assertEqual(evaluate("tickets", plan), [])

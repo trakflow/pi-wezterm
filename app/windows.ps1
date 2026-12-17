@@ -5,6 +5,12 @@ $Root = Join-Path $env:LOCALAPPDATA 'PiWezTerm'
 $Profiles = Join-Path $Root 'profiles'
 $WindowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+function Get-PiwVersion {
+    $value = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\VERSION')).Trim()
+    if ($value -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Pi WezTerm VERSION file.' }
+    return "Pi WezTerm v$value"
+}
+
 function Get-PiwToolVersion([string]$Path) {
     # Select-Object -First can stop a native process early in Windows PowerShell 5.1.
     # Let it exit before reading the first line or checking its actual exit code.
