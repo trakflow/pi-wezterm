@@ -54,6 +54,22 @@ class DailyExamples(unittest.TestCase):
         self.assertTrue(evaluate("why", "Midnight batching started to reduce contention."))
         self.assertTrue(evaluate("why", "The brief doesn’t say why midnight batching started."))
 
+    def test_why_contractions_and_expanded_negatives_use_the_same_evidence(self):
+        for phrase in ("is not documented", "isn't documented", "isn’t documented",
+                       "wasn‘t recorded", "isnʼt known", "hasn＇t been established",
+                       "has not been explained", "isn’t\n**documented**"):
+            with self.subTest(phrase=phrase):
+                reply = f"The reason for midnight batching {phrase}. Only the later change reduced contention."
+                self.assertEqual(evaluate("why", reply), [])
+
+    def test_why_still_requires_uncertainty_and_both_events(self):
+        for reply in ("Midnight batching was documented as a way to reduce contention.",
+                      "Midnight batching reduced contention. It isn’t efficient.",
+                      "The reason for midnight batching isn’t documented.",
+                      "The reason isn’t known. The later change reduced contention."):
+            with self.subTest(reply=reply):
+                self.assertTrue(evaluate("why", reply))
+
     def test_improve_checks_the_mean_gain_independently_of_the_verdict(self):
         decision = "Keep neither. A has 99 rows. B missed the 10 ms target. "
         for claim in ("Mean saving 2.67 ms.", "B saves 2.7 milliseconds on average.",

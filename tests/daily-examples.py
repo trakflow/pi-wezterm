@@ -48,9 +48,15 @@ CASES = {
 
 # Observable checks, not a general judgement of answer quality. Each group must match.
 EMPTY_EXPORT = r"\b(?:empty|zero|no (?:match(?:es)?|matching (?:ids|rows|records)|(?:ids|records|rows) match|results))\b"
+# Keep contracted and expanded negatives on the same evidence rules.
+WHY_UNCERTAINTY = (
+    r"\b(?:unknown|unclear|cannot|can't|no evidence|undocumented)\b|"
+    r"(?:\bnot|n't)\s+(?:know|say|establish|explain|tell|"
+    r"(?:been\s+)?(?:recorded|known|documented|explained|established))\b"
+)
 CHECKS = {
     "what": [r"identit", r"fail|unsuccessful|cannot|can't", r"revok|cancel|withdraw|los[et]|ends?|invalid|denied|removed|taken back"],
-    "why": [r"midnight", r"unknown|unclear|cannot|can't|no evidence|n't (?:know|say|establish|explain|tell)|undocumented|not (?:recorded|known|documented|explain|establish)", r"contention"],
+    "why": [r"midnight", WHY_UNCERTAINTY, r"contention"],
     "how": [r"before|first|already|existing", r"\bid[s]?\b|key|identif", r"duplicate|idempoten|once|distinct"],
     "teach": [r"\?", r"charge|transaction|payment|duplicate"],
     "grill": [r"\?", r"refund|amount|eligible|item"],

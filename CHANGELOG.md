@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.1.4 — 2026-12-17
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.4/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The `why` check now treats “isn’t documented” and “is not documented” alike. It still requires evidence that the original reason is unknown, along with references to midnight batching and the later change in contention.
+- Regression tests cover straight and typographic apostrophes, line breaks, and answers that use an unrelated contraction. All 25 live prompts are unchanged.
+
 ## v0.1.3 — 2026-12-17
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.3/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Start a fresh Pi process to load the changes.
