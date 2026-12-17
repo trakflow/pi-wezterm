@@ -5,6 +5,16 @@ $Root = Join-Path $env:LOCALAPPDATA 'PiWezTerm'
 $Profiles = Join-Path $Root 'profiles'
 $WindowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+function Get-PiwToolVersion([string]$Path) {
+    # Select-Object -First can stop a native process early in Windows PowerShell 5.1.
+    # Let it exit before reading the first line or checking its actual exit code.
+    $lines = @(& $Path --version)
+    if ($LASTEXITCODE -ne 0 -or !$lines.Count -or [string]::IsNullOrWhiteSpace($lines[0])) {
+        throw "Version check failed for $Path (exit $LASTEXITCODE)."
+    }
+    return $lines[0]
+}
+
 function Get-PiwFileSha256([string]$Path) {
     # Windows PowerShell 5.1 can lack the Get-FileHash module function at launch.
     $stream = [IO.File]::OpenRead($Path)

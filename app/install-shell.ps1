@@ -57,8 +57,8 @@ function Get-PiwShellBundle([string]$Tool, [string]$Repo, [string]$Windows, [str
     $bin = Join-Path $folder 'bin'
     $exe = Join-Path $bin "$Tool.exe"
     if (!(Test-Path -LiteralPath $exe)) { Expand-Archive -LiteralPath $zip -DestinationPath $bin -Force }
-    $info = & $exe --version | Select-Object -First 1
-    if ($LASTEXITCODE -or $info -notmatch [regex]::Escape($version)) { throw "Could not verify $Tool $version." }
+    $info = Get-PiwToolVersion $exe
+    if ($info -notmatch [regex]::Escape($version)) { throw "Could not verify $Tool $version." }
     return [pscustomobject]@{
         exe = $exe
         archive = Join-Path $folder $Linux.Replace('{version}', $version)

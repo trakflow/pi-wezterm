@@ -2,6 +2,23 @@
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent $PSScriptRoot
 . "$source\app\windows.ps1"
+function Test-PiwToolVersion {
+    $file = Join-Path ([IO.Path]::GetTempPath()) ('piw version ' + [guid]::NewGuid().ToString('N') + '.cmd')
+    try {
+        $body = @('@echo off', 'echo example 1.2.3', 'for /L %%n in (1,1,500) do echo extra line %%n')
+        Set-Content -LiteralPath $file -Encoding Ascii -Value ($body + 'exit /b 0')
+        $version = @(Get-PiwToolVersion $file)
+        if ($version.Count -ne 1 -or $version[0] -cne 'example 1.2.3') { throw 'Expected only the version line.' }
+        Set-Content -LiteralPath $file -Encoding Ascii -Value ($body + 'exit /b 17')
+        try { Get-PiwToolVersion $file; throw 'Accepted a failed tool.' }
+        catch { if ($_.Exception.Message -notmatch 'exit 17\)') { throw } }
+        Set-Content -LiteralPath $file -Encoding Ascii -Value '@exit /b 0'
+        try { Get-PiwToolVersion $file; throw 'Accepted empty output.' }
+        catch { if ($_.Exception.Message -notmatch 'Version check failed') { throw } }
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+}
+Test-PiwToolVersion
+Write-Output 'OK native tool version checks wait for exit and reject errors and empty output'
 $cli = Find-SandboxCli
 if (!$cli) { throw 'Install Docker Sandboxes first.' }
 $terminal = Get-PiwTerminal

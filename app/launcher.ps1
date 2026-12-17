@@ -457,7 +457,7 @@ if ($Command -eq 'doctor') {
     $shell = Get-PiwShell
     & $shell.pwsh --version
     & $shell.git --version
-    foreach ($tool in 'starship','zoxide','fzf') { & $shell.$tool.exe --version | Select-Object -First 1 }
+    foreach ($tool in 'starship','zoxide','fzf') { Get-PiwToolVersion $shell.$tool.exe }
     Invoke-LocalSandbox version
     $ready = Test-PiwHypervisor
     if (!$ready) { Write-Warning 'Windows Hypervisor Platform is disabled. Run install.ps1 -Plan for instructions.' }
