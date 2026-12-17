@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.1.3 — 2026-12-17
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.3/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Start a fresh Pi process to load the changes.
+
+- `team` and `review` see line numbers on source excerpts, including partial reads. Pi checks each location against the source when combining Tintin findings.
+- `improve` gets a calculated comparison for [labelled timing runs](docs/guide.md#daily-skills-in-every-pi-session). The launcher subtracts the two arithmetic means before rounding to two decimal places. Pi still checks the result against the workload and acceptance criteria.
+
 ## v0.1.2 — 2026-12-17
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.2/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Start a new Pi process for updated routing and skill guidance.

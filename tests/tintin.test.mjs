@@ -299,6 +299,9 @@ test("delegation guidance requires Agent and the parent keeps its existing searc
     assert.equal(handlers.context({ messages: [...history, history[0]] }), undefined);
     assert.equal(handlers.before_agent_start({ ...event, prompt: prompt.replace("daily-skills", "personal") }), undefined);
   }
+  const improve = '<skill name="improve" location="/root/.pi/agent/skills/daily-skills/improve/SKILL.md">Info</skill>\nBaseline 6/4 ms. Batch: 2/2 ms';
+  const result = handlers.context({ messages: [{ role: "user", content: [{ type: "text", text: improve }] }] });
+  assert.match(result.messages[0].content[0].text, /time saved 3\.00 ms/);
   active.push("Agent");
   const prompt = handlers.before_agent_start(event).systemPrompt;
   assert.match(prompt, /^Original\n.*piw-implementer.*piw-reviewer.*Jev/);

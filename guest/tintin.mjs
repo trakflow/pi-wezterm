@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { publish } from "./router.js";
 import { registerSearch } from "./search.js";
-import { planningContext, planningGuidance } from "./skills.mjs";
+import { skillContext, planningGuidance } from "./skills.mjs";
 
 const pkg = "@tintinweb/pi-subagents";
 const managed = "<!-- Managed by Pi WezTerm -->";
@@ -230,7 +230,7 @@ export default function tintin(pi) {
     const refused = 'Agent "' + id + '" is not running (status: queued). Cannot steer a non-running agent.';
     if (part.text === refused) return { isError: true };
   });
-  pi.on("context", planningContext);
+  pi.on("context", skillContext);
   pi.on("session_start", () => {
     // Tintin builds its own loader. Parent CLI --extension arguments do not
     // populate a child's tool list. The parent already has the search tool.
@@ -244,6 +244,7 @@ export default function tintin(pi) {
     if (!pi.getActiveTools().includes("Agent")) return project ? { systemPrompt: prompt } : undefined;
     return { systemPrompt: prompt + "\n" + [
       "Daily Skills and Tintin are available without a special request.",
+      "When combining reviews, use read to check each finding against the relevant source lines. Keep every path:line paired with the specific operation the reviewer cited. Use the displayed source numbers, including blank lines. If the file changed, cite the new location only after verifying the same operation. Flag unresolved locations.",
       "When building a new project, the coordinator prepares shared setup first. If allowed, initialise local Git where needed. Inspect mise trust --show, review and trust only the new config, run mise lock to create the lock, inspect it, then run mise lock --check and mise install --locked. Include mise.toml and mise.lock in the initial commit before dispatch. Worker worktrees inherit only committed files.",
       "For new Python projects configure an ignored, checkout-relative .venv in mise.toml before locking.",
       "After the first commit, reassess delegation before writing feature tests. Assign independent modules and their tests to separate owners even when they share an entry point. Keep shared files and integration with the coordinator.",

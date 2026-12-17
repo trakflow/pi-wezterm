@@ -46,6 +46,115 @@ export function planningContext({ messages }) {
   return { messages: copy };
 }
 
+// Parse only labelled series with one common time unit. Never evaluate a
+// user expression. Fixed-point sums keep the means exact until presentation.
+const timingHeader = "[Pi WezTerm: calculated mean timings]";
+const sourceHeader = "[Pi WezTerm: source line numbers]";
+const scale = 1_000_000n;
+
+function formatMean(numerator, denominator) {
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  const divisor = scale * denominator;
+  const hundredths = (magnitude * 100n + divisor / 2n) / divisor;
+  return (numerator < 0n && hundredths ? "-" : "") + hundredths / 100n + "." + String(hundredths % 100n).padStart(2, "0");
+}
+
+export function timingEvidence(brief) {
+  if (brief.length > 32000 || brief.includes(timingHeader)) return;
+  const pattern = /(?:^|[.!?;,\n])[ \t]*(baseline\b[ \t]*:?|[a-z][a-z0-9_ -]{0,39}:)[ \t]*(\d{1,12}(?:\.\d{1,6})?(?:[ \t]*\/[ \t]*\d{1,12}(?:\.\d{1,6})?)+)[ \t]*(ms|µs|us|ns|s)\b/gi;
+  const runs = new Map();
+  for (const [, title, series, unit] of brief.matchAll(pattern)) {
+    const label = title.replace(/:$/, "").trim();
+    const key = label.toLowerCase();
+    if (runs.has(key) || runs.size >= 20) return;
+    const values = series.split("/");
+    let sum = 0n;
+    for (const value of values) {
+      const [whole, fraction = ""] = value.trim().split(".");
+      sum += BigInt(whole) * scale + BigInt(fraction.padEnd(6, "0"));
+    }
+    runs.set(key, { label, unit, sum, count: BigInt(values.length) });
+  }
+  const base = runs.get("baseline");
+  if (!base || runs.size < 2 || [...runs.values()].some(run => run.unit !== base.unit)) return;
+  const lines = [timingHeader, "Arithmetic means and time saved (baseline minus candidate), rounded only for display."];
+  for (const run of runs.values()) {
+    const diff = base.sum * run.count - run.sum * base.count;
+    const saving = formatMean(diff, base.count * run.count);
+    lines.push(run.label + " (" + run.count + " runs) mean " + formatMean(run.sum, run.count) + " " + run.unit +
+      (run === base ? "" : ", time saved " + saving + " " + run.unit));
+  }
+  return lines.join("\n");
+}
+
+// Decorate only the model's copy of successful read results from this turn.
+// Match by tool call ID, since parallel reads can finish in any order.
+function numberRead(message, args) {
+  const part = message.content?.[0];
+  const offset = args.offset ?? 1;
+  if (!Number.isSafeInteger(offset) || offset < 1 || message.content?.length !== 1 ||
+      part?.type !== "text" || typeof part.text !== "string" || !part.text ||
+      part.text.startsWith(sourceHeader) || args.path.endsWith("/SKILL.md")) return;
+  const lines = part.text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  // Pi may append a pagination notice. Keep it outside the numbered source.
+  const last = lines.at(-1);
+  const notice = /^\[(?:Showing lines |[0-9]+ more lines? in file)/.test(last) ? lines.pop() : "";
+  if (notice && lines.at(-1) === "") lines.pop();
+  const numbered = lines.map((line, n) => (offset + n) + " | " + line).join("\n");
+  const text = sourceHeader + " " + JSON.stringify(args.path) + "\n" + numbered + (notice ? "\n" + notice : "");
+  return { ...message, content: [{ ...part, text }] };
+}
+
+export function skillContext(event) {
+  const planning = planningContext(event);
+  if (planning) return planning;
+  const { messages } = event;
+  const i = messages.findLastIndex(m => m.role === "user");
+  if (i < 0) return;
+  const user = messages[i];
+  const first = user.content?.[0];
+  if (first?.type !== "text" || typeof first.text !== "string") return;
+  const name = /^<skill name="(improve|team|review)" location="\/root\/\.pi\/agent\/skills\/daily-skills\/\1\/SKILL\.md">/.exec(first.text)?.[1];
+  const end = first.text.indexOf("</skill>");
+  if (name && end < 0) return;
+  const active = new Set(name ? [name] : []);
+  const calls = new Map(), reads = [];
+  for (let j = i + 1; j < messages.length; j++) {
+    const m = messages[j];
+    if (m.role === "assistant" && Array.isArray(m.content)) {
+      for (const block of m.content) {
+        if (block.type === "toolCall" && block.name === "read" && block.id &&
+            typeof block.arguments?.path === "string") calls.set(block.id, block.arguments);
+      }
+    }
+    if (m.role !== "toolResult" || m.toolName !== "read" || m.isError) continue;
+    const args = calls.get(m.toolCallId);
+    if (!args) continue;
+    const opened = /^(?:\/root|~)\/\.pi\/agent\/skills\/daily-skills\/(improve|team|review)\/SKILL\.md$/.exec(args.path);
+    if (opened) active.add(opened[1]);
+    else reads.push([j, args]);
+  }
+  let copy;
+  if (active.has("improve")) {
+    const evidence = timingEvidence(name ? first.text.slice(end + "</skill>".length) : first.text);
+    if (evidence) {
+      copy = messages.slice();
+      copy[i] = { ...user, content: [{ ...first, text: first.text + "\n\n" + evidence }, ...user.content.slice(1)] };
+    }
+  }
+  if (active.has("team") || active.has("review")) {
+    for (const [j, args] of reads) {
+      const numbered = numberRead(messages[j], args);
+      if (numbered) {
+        copy ??= messages.slice();
+        copy[j] = numbered;
+      }
+    }
+  }
+  if (copy) return { messages: copy };
+}
+
 export function validate(files) {
   let count = 0;
   for (const [path, body] of Object.entries(files)) {
