@@ -202,6 +202,22 @@ def claim(number, action, key=""):
     return {"session": number, "claims": task["claims"]}
 
 
+def summary_mode(number, task, tasks):
+    # Pi 1 can start in an empty /work before the user clones into it from Bash.
+    # Reflect the checkout without changing ownership or the saved resume record.
+    mode = task["mode"]
+    if number != "1" or mode != "shared" or task.get("dir") != str(WORK):
+        return mode
+    if any(n != number and t["mode"] == "shared" and Path(t["dir"]).is_relative_to(WORK)
+           for n, t in tasks.items()):
+        return mode
+    try:
+        info = repo(WORK)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return mode
+    return "checkout" if info and info[0] == WORK else mode
+
+
 def main(action, number, *args):
     with LOCK.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -211,8 +227,9 @@ def main(action, number, *args):
             return {k: result[k] for k in ("dir", "mode", "dirty") if k in result}
         if action == "summary":
             from coordination import pending
-            return {n: {"mode": t["mode"], "claims": t.get("claims", []),
-                        "unfinished": len(pending(history(n)))} for n, t in sessions()}
+            tasks = dict(sessions())
+            return {n: {"mode": summary_mode(n, t, tasks), "claims": t.get("claims", []),
+                        "unfinished": len(pending(history(n)))} for n, t in tasks.items()}
         return claim(number, action, *args)
 
 

@@ -97,6 +97,31 @@ class Tasks(unittest.TestCase):
                 self.open(2, mode, wt.WORK)
         self.assertEqual(self.open(3, "review", wt.WORK)["mode"], "review")
 
+    def test_summary_detects_clone_after_attach_without_rewriting_session(self):
+        self.commit()
+        source = wt.ROOT / "source"
+        self.repo.rename(source)
+        self.open(1, "resume", wt.WORK)
+        wt.main("claim", "1", "ticket:12")
+        prior = wt.read("1")
+        self.assertEqual(wt.main("summary", "1")["1"]["mode"], "shared")
+        wt.git(wt.WORK, "clone", "--quiet", str(source), ".")
+        self.assertEqual(wt.main("summary", "1")["1"]["mode"], "checkout")
+        self.open(2, "auto", wt.WORK)
+        self.open(3, "review", wt.WORK)
+        summary = wt.main("summary", "1")
+        self.assertEqual([summary[n]["mode"] for n in ("1", "2", "3")], ["checkout", "task", "review"])
+        self.assertEqual(summary["1"]["claims"], ["ticket:12"])
+        self.assertEqual(wt.read("1"), prior)
+
+    def test_summary_preserves_shared_warning_when_two_writers_predate_git(self):
+        self.repo.rename(wt.ROOT / "source")
+        self.open(1, "resume", wt.WORK)
+        self.open(2, "auto", wt.WORK)
+        wt.git(wt.WORK, "init", "-b", "main")
+        summary = wt.main("summary", "1")
+        self.assertEqual([summary[n]["mode"] for n in ("1", "2")], ["shared", "shared"])
+
     def test_session_summary_separates_claims_and_interrupted_work(self):
         self.open(1, "resume", wt.WORK)
         wt.main("claim", "1", "spec:refunds")

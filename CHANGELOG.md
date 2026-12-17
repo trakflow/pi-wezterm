@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.5 — 2026-12-17
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.5/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- `piw sessions NAME` now recognises a repository cloned into `/work` after Pi 1 starts. It keeps the `shared` warning if two writers were already using the folder. Session history and claims stay intact.
+- [Fix a failing test](README.md#fix-a-failing-test), then follow the [coding examples](docs/coding-examples.md) to work in two Git worktrees, combine the changes and request two independent Tintin reviews. The walkthrough shows which branch and files to expect in each tab.
+- Try coding prompts for all 25 Daily Skills and use Code Mode to summarise a test log with `tools.read`.
+
 ## v0.1.4 — 2026-12-17
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.4/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

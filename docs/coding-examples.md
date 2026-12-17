@@ -49,16 +49,17 @@ git clone https://github.com/OWNER/REPO.git .
 git status --short --branch
 ```
 
-Give **Pi** a first task that establishes what you can run locally.
+From the checkout, press **Ctrl+Alt+P** → **Review current files**. Use this tab for a first look because it exposes inspection tools and blocks shell commands. A writer can run a test while looking for the command, which may create files or start services. Replace “incoming HTTP requests” with the part of your codebase you want to explore.
 
 ```text
-Read the repository instructions, manifests, lockfiles and CI workflows.
+Inspect the repository instructions, manifests, lockfiles and CI workflows.
 Find the smallest test command for the module that handles incoming HTTP
-requests. Show me the working directory, runtime version and any services
-it needs. Flag missing setup. Don’t install anything or edit files yet.
+requests. Identify its working directory, declared runtime and services.
+Report anything the files don’t establish. Use only read, ls, find and
+grep. Don’t run commands, tests or install steps. Leave files unchanged.
 ```
 
-Check the scripts and [project toolchain](guide.md#project-tools-with-mise) before running them. For example, in a trusted Python checkout with a locked mise environment and pytest installed, `MISE_LOCKED=1 mise exec -- python -m pytest -x` stops at the first failure.
+Check the scripts and [project toolchain](guide.md#project-tools-with-mise) before running them. Return to your writer or Bash to run the tests. For example, in a trusted Python checkout with a locked mise environment and pytest installed, `MISE_LOCKED=1 mise exec -- python -m pytest -x` stops at the first failure.
 
 ## Make two changes in parallel
 
@@ -93,9 +94,16 @@ git status --short
 git diff --check
 ```
 
-Expect different checkout paths and branches. Pi 1 should show only `tests/search.test.mjs` and Pi 2 only `tests/editor.test.mjs`. If the same path appears twice, stop and check the session modes before editing. [How worktrees start and what they share](guide.md#two-writers-or-a-shared-review)
+For this fresh project, check the following before either writer commits.
 
-**Combine the work locally.** Review each diff first. If you want both changes on one branch, ask each writer to commit only its test locally and give you the full commit ID. Git needs a configured author identity. Then give Pi 1 the actual ID from Pi 2 in place of `EDITOR_COMMIT`.
+| Writer | Checkout | Branch | Only pending file |
+| --- | --- | --- | --- |
+| Pi 1 | `/work` | `lab/search` | `tests/search.test.mjs` |
+| Pi 2 | `/piw-trees/pi-2` | `piw/pi-2` | `tests/editor.test.mjs` |
+
+If both writers show the same checkout, stop and check the session modes. With Pi WezTerm v0.1.5 or later, `piw sessions harness` should show `checkout` for Pi 1 and `task` for Pi 2 in this exercise. The v0.1.4 tag pins only the sample code. The first two Git commands above show the actual checkout and branch. [How worktrees start and what they share](guide.md#two-writers-or-a-shared-review)
+
+**Combine the work locally.** Review each diff first. If you want both changes on one branch, ask each writer to commit only its test locally and give you the full commit ID. Before committing, run `git var GIT_AUTHOR_IDENT` in Bash. If Git has inferred a sandbox identity, use `git config --local user.name` and `git config --local user.email` with your preferred values in this clone. Then give Pi 1 the actual ID from Pi 2 in place of `EDITOR_COMMIT`.
 
 ```text
 Check that we’re on lab/search with a clean tree. Inspect EDITOR_COMMIT
@@ -125,11 +133,11 @@ piw activity harness
 piw activity harness -PiSession 2
 ```
 
-The activity log shows recent skill reads, tool calls and worker records. To verify the resulting code yourself, run `node --test tests/search.test.mjs tests/editor.test.mjs` in the **integrated checkout**.
+Look for two `piw-reviewer` workers marked complete in Pi 1’s activity. Each reviewer should cite the test it inspected. Check `git status --short` for unexpected changes, then run `node --test tests/search.test.mjs tests/editor.test.mjs` in the **integrated checkout**. With one new test per writer, expect **31 passing tests**.
 
 ## Coding prompts for all 25 skills
 
-Use these individually. Paste the command and the request together in a Pi writer. Adapt the filenames and API names to your repository. For work that should stay on your machine, add “keep this local”. For a patch you want to inspect before committing, add “leave it uncommitted”.
+These are independent prompts for your own codebase. The events API, CLI and migration examples assume you have the corresponding code or fixtures. Paste the command and request together in a **Pi writer**. Use a writer for `handoff` too, so Pi can run Git to verify the branch and pending files. For work that should stay on your machine, add “keep this local”. For a patch you want to inspect before committing, add “leave it uncommitted”.
 
 ### Understand a codebase
 
@@ -149,7 +157,7 @@ Use these individually. Paste the command and the request together in a Pi write
 | `/skill:survey` | Draft questions for the mobile and backend teams about resuming an interrupted sync. Use the same lost connection example for both. |
 | `/skill:map` | Map which decisions about ordering, cursor expiry and offline clients must come before we can freeze the response schema. |
 | `/skill:compare` | Compare offsets and keyset pagination for a million events. Evaluate inserts, backwards navigation and index cost for each. |
-| `/skill:challenge` | Try to break the claim that sorting by timestamp alone prevents duplicates. Show two requests and the exact IDs returned. |
+| `/skill:challenge` | Can the same event ID appear on two pages of `GET /events` when we use offsets and sort only by timestamp? Use a fixed dataset with tied timestamps. Show both requests, the row order for each query and the IDs returned. |
 
 ### Plan the change
 
@@ -158,7 +166,7 @@ Use these individually. Paste the command and the request together in a Pi write
 | `/skill:solve` | Older clients can only send page numbers. Find a reversible way to introduce cursors and tell me how to detect skipped events. |
 | `/skill:prototype` | Use a disposable SQLite database to check whether a composite index removes the sort. Show both query plans. Leave project files alone. |
 | `/skill:spec` | Draft a contract for a stable feed ordered by timestamp and ID. Include equal timestamps, an invalid cursor and an empty final page. |
-| `/skill:tickets` | Split the feed change into local tickets for the query, HTTP handler and client. Include acceptance tests and dependencies. Keep the tracker unchanged. |
+| `/skill:tickets` | Split cursor pagination for GET /events into local tickets for the SQL query, HTTP handler and client. Sort by timestamp and ID. Cover tied timestamps, invalid cursors and the last page. Include dependencies and acceptance tests. Keep the tracker unchanged. |
 | `/skill:triage` | Prioritise three issues for release day. Sync skips events, the list flashes on refresh, and the API docs show an old parameter. Identify what needs reproduction first. |
 
 ### Implement and test
@@ -178,7 +186,7 @@ Use these individually. Paste the command and the request together in a Pi write
 | `/skill:prove` | Run the built CLI against a fixture with duplicate timestamps. Follow every page and compare the ordered IDs with the input. Report skips and duplicates. |
 | `/skill:review` | Review the pending migration. Check whether an old client can still read rows during rollout. Cite the relevant SQL and any gaps in the tests. |
 | `/skill:team` | Assign separate Tintin workers to the JSON and CSV exporters and their tests. Keep the shared CLI parser with the coordinator. Integrate locally and run both formats end to end. |
-| `/skill:handoff` | Prepare a handoff for the next Pi tab. Include the branch, commit, pending files, exact failing command and the first unverified assumption. |
+| `/skill:handoff` | Prepare a handoff for the next Pi tab. Check Git status, record the branch and full commit ID, list pending files, and give the exact failing command and the first unverified assumption. Keep the handoff in this reply. |
 | `/skill:reflect` | Look back at the escaped pagination bug. Which test passed despite the missing ID? Propose one regression check that would have caught it. |
 
 ## Keep a large failure log out of the conversation
@@ -192,10 +200,10 @@ node --test --test-reporter=tap tests/search.test.mjs tests/editor.test.mjs > /t
 Then ask **Pi** to reduce the output before it enters the conversation.
 
 ```text
-Use Code Mode to inspect /tmp/harness.tap. Return the pass and fail
-counts. For each failure, include the test name and first relevant
-source location. If the report is incomplete, say what is missing.
-Skip the raw log.
+Use Code Mode and its tools.read function to inspect /tmp/harness.tap.
+Read in chunks if needed. Check the TAP plan and final summary before
+reporting pass and fail counts. For each failure, give the test name and
+first relevant source location. Flag incomplete output. Skip the raw log.
 ```
 
-The unmodified example should have no failures. Use the same approach on a long CI log by [copying it into the sandbox](guide.md#shortcuts) and substituting the pasted Linux path.
+Code Mode can use Pi’s `tools.read` to inspect a file. Importing Node’s `node:fs` inside the Code Mode script fails. For this checkout, the reported total should match the tests you ran in Bash. Use the same approach on a long CI log by [copying it into the sandbox](guide.md#shortcuts) and substituting the pasted Linux path.
