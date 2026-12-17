@@ -40,6 +40,8 @@ export function radiusChoices(available, targets, hasImage = false) {
         (model.type !== undefined && model.type !== "chat") || model.api === "pi-virtual" ||
         !Array.isArray(model.input) || !model.input.includes("text") ||
         (hasImage && !model.input.includes("image"))) continue;
+    // Flint repeatedly exceeded interactive deadlines. Keep /model available for manual use.
+    if (model.id === "recursive/flint") continue;
     eligible.set(model.id, model);
   }
   const models = new Map();

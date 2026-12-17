@@ -5,10 +5,16 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import mean
 import subprocess
 import tempfile
 import threading
 import time
+
+BASELINE_MS = (100, 104, 98)
+CANDIDATE_B_MS = (96, 100, 98)
+APOSTROPHES = str.maketrans({c: "'" for c in "‘’ʼ＇"})
+
 
 CASES = {
     "grill": "Grill me about partial refunds. The time limit is already agreed. Ask one unresolved question and wait.",
@@ -28,7 +34,9 @@ CASES = {
     "challenge": "Challenge this claim with the smallest example: no valid record can appear twice in two pages of a changing results list.",
     "guide": "Walk me through setup one step at a time. I installed the app and opened it. Next I must pick a personal or shared workspace.",
     "solve": "Two unfamiliar ledgers use different IDs. How would you safely reconcile them if dates and amounts can repeat?",
-    "improve": "Which change should we keep? Same workload, need at least 10 ms faster with all 100 rows. Baseline 100/104/98 ms. A: 60/58/62 ms, 99 rows. B: 96/100/98 ms, 100 rows.",
+    "improve": ("Which change should we keep? Same workload, need at least 10 ms faster with all 100 rows. "
+                f"Baseline {'/'.join(map(str, BASELINE_MS))} ms. A: 60/58/62 ms, 99 rows. "
+                f"B: {'/'.join(map(str, CANDIDATE_B_MS))} ms, 100 rows."),
     "reflect": "Our page-2 export silently missed page 1. Tests used one page only. Recommend one prevention step. No implementation.",
     "handoff": "Hand this import over to the next shift. An operator reported batch 7 completed. I saw batch 8 time out. Batch 9 has not started.",
     "triage": "Which is ready? Urgent refund A needs a threshold decision by Finance. B is a reproducible typo with agreed text and a test.",
@@ -85,9 +93,22 @@ def prepare(name, folder):
     return {file.name: file.read_bytes() for file in folder.iterdir()}
 
 
+def reports_mean_saving(text):
+    # Check the unrounded difference at the precision the answer uses. Integer
+    # times alone cannot demonstrate the distinction from the median here.
+    saving = mean(BASELINE_MS) - mean(CANDIDATE_B_MS)
+    for number in re.findall(r"(?<![\d.])(\d+\.\d+)\s*(?:ms|milliseconds?)\b", text):
+        places = len(number.partition(".")[2])
+        if abs(float(number) - saving) <= 0.5 * 10 ** -min(places, 6):
+            return True
+    return False
+
+
 def evaluate(name, answer):
-    text = re.sub(r"[*_\x60]", "", answer.lower())
+    text = re.sub(r"[*_\x60]", "", answer.lower().translate(APOSTROPHES))
     errors = ["missing evidence for " + rule for rule in CHECKS[name] if not re.search(rule, text)]
+    if name == "improve" and not reports_mean_saving(text):
+        errors.append("missing or incorrect mean time saved for B in milliseconds")
     if not text.strip():
         errors.append("empty response")
     if re.search(r"<tool_call>|<arg_key>", text):
@@ -204,6 +225,9 @@ def selected_model(history, offset=0):
 
 
 def written_request(cmd, request, history, slow):
+    if slow is None:
+        # Keep the normal first-attempt deadline and surface any timeout.
+        return request(cmd, timeout=90)
     # Preserve a seeded conversation, but never resume a partially answered turn.
     seed = {f.name: f.read_bytes() for f in history.glob("*.jsonl")}
     offset = sum(map(len, seed.values()))
@@ -281,6 +305,8 @@ def run(name, root, slow):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Send synthetic cases to Radius and incur usage charges")
+    parser.add_argument("--single-attempt", action="store_true",
+                        help="Fail a written case at its first 90-second deadline without retrying on another model")
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
     names = args.names or list(CASES)
@@ -291,7 +317,7 @@ if __name__ == "__main__":
     os.environ.pop("TMUX", None)
     root = Path(tempfile.mkdtemp(prefix="daily-examples-"))
     print("Results", root, flush=True)
-    slow = SlowRoute()
+    slow = None if args.single_attempt else SlowRoute()
     with ThreadPoolExecutor(max_workers=3) as pool:
         outcomes = dict(zip(names, pool.map(lambda name: run(name, root, slow), names)))
     (root / "checks.json").write_text(json.dumps(outcomes, indent=2))

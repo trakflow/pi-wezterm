@@ -22,6 +22,7 @@ test("new sandboxes get guidance once and doctor checks without modifying it", t
     assert.ok(text.includes(word), word);
   }
   assert.match(text, /Choose relevant skills independently.*limits on delegation/);
+  assert.match(text, /With `improve`.*arithmetic mean.*sum of all runs divided by their count.*candidate mean from the baseline mean before rounding.*median separately/);
   assert.match(text, /With `solve`.*small, reversible trial.*disprove.*ambiguous/);
   assert.match(text, /With `guide`.*wait.*choice.*`challenge`.*same example/);
   assert.match(text, /mise trust --show.*Workers must verify.*Reviewers must not grant trust/);

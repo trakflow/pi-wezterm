@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.2 — 2026-12-17
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.2/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Start a new Pi process for updated routing and skill guidance.
+
+- Jev skips `recursive/flint` in automatic and pinned routes. If Radius offers Flint, you can still select it manually using `/model`.
+- Pi’s `improve` guidance distinguishes arithmetic means from medians. It asks for the timing difference before rounding and checks the result against the original threshold.
+- The skill checks treat straight and typographic apostrophes alike. The timing exercise now verifies the reported improvement against the supplied runs.
+- Run the [live examples](docs/guide.md#updates-and-checks) with `--single-attempt` to stop a written exercise at its first timeout. Normal sessions retain their recovery settings.
+
 ## v0.1.1 — 2026-12-17
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.1/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**. Restart idle Pi sessions to load the updated router and instructions.

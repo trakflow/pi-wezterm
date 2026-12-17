@@ -237,7 +237,32 @@ test("recovering a proxied request routes the original turn once and records onl
   assert.equal(labels.at(-1)[1],"jev:" + original[1]);
 });
 
-test("Jev can choose any enabled Radius chat model and sees only safe catalog facts", async t => {
+test("Jev excludes Flint on text and image requests without changing the Radius catalogue", async t => {
+  const { available, run, calls } = fixture(t);
+  const flint = chat("recursive/flint");
+  available.push(flint, chat("recursive/another-model"));
+  await run();
+  await run("continuation", [{ role: "user", content: [{ type: "image", data: "example" }] }]);
+  for (const call of calls) {
+    const choices = Object.values(call.input.questions.tier.criteria);
+    assert.equal(choices.length, 4);
+    assert.ok(!choices.includes(flint.id));
+    assert.ok(choices.includes("recursive/another-model"));
+  }
+  assert.ok(available.includes(flint));
+  assert.notEqual(flint.enabled, false);
+});
+
+test("a pinned Flint target cannot re-enable it for Jev, even after a timeout", async t => {
+  const { available, route, calls } = fixture(t, { quick: "recursive/flint" });
+  await route({ reason: "user", messages: [] });
+  assert.deepEqual(Object.keys(calls[0].input.questions.tier.criteria), ["standard", "complex"]);
+  const result = await route({ reason: "retry", messages: [],
+    failed: { model: available[1], message: { errorMessage: "Request timed out" } } });
+  assert.equal(result.model.id, original[2]);
+});
+
+test("Jev can choose newly discovered Radius chat models and sees only safe catalog facts", async t => {
   const { ctx, run, available, labels } = fixture(t);
   const extra = chat("vendor/new:fast", {
     cost: { input: 0.15, output: 1.4 }, reasoning: true, contextWindow: 250000, maxTokens: 9000,
