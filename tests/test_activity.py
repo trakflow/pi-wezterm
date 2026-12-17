@@ -1,0 +1,89 @@
+"""The Windows activity view must never echo user or agent content."""
+from pathlib import Path
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guest"))
+import activity
+
+PREFIX = "/root/.pi/agent/skills/daily-skills/"
+
+
+def message(role, **fields):
+    return {"type": "message", "message": {"role": role, **fields}}
+
+
+def call(tool, ident, path):
+    return {"type": "toolCall", "id": ident, "name": tool,
+            "arguments": {"path": path, "command": "private-command"}}
+
+
+class Activity(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.source = self.folder / "latest.jsonl"
+
+    def write(self, *rows):
+        with self.source.open("a") as stream:
+            for row in rows:
+                print(json.dumps(row), file=stream)
+
+    def read(self):
+        return activity.report(self.folder, "2")
+
+    def test_expanded_and_opened_are_independent(self):
+        self.write(message("user", content="private-request mentioning tdd"),
+                   message("assistant", content=[
+                       call("read", "ok", PREFIX+"build/SKILL.md"),
+                       call("read", "failed", PREFIX+"team/SKILL.md"),
+                       call("read", "other", "/work/private/SKILL.md"),
+                       call("read", "pending", PREFIX+"spec/SKILL.md"),
+                       call("bash", "command", PREFIX+"tdd/SKILL.md")]),
+                   message("toolResult", toolName="read", toolCallId="failed", isError=True),
+                   message("toolResult", toolName="read", toolCallId="other", isError=False),
+                   message("toolResult", toolName="read", toolCallId="ok", isError=False, content="private-result"),
+                   message("user", content=[{"type":"text","text":'<skill name="review" location="'+PREFIX+
+                           'review/SKILL.md">private-body</skill>\n\nprivate-brief'}]))
+        before = self.source.read_bytes()
+        text = self.read()
+        self.assertEqual(self.source.read_bytes(), before)
+        self.assertIn("expanded: review", text)
+        self.assertIn("opened with read: build", text)
+        self.assertNotIn("private", text)
+        self.assertNotIn("team", text)
+        self.assertNotIn("tdd", text)
+        self.assertNotIn("spec", text)
+
+    def test_tintin_worker_lifecycle_and_latest_history(self):
+        self.assertIn("No saved", self.read())
+        self.write(message("user",content="private"),
+                   message("assistant", content=[call("Agent","1","private"), call("Agent","2","private")]))
+        for status in ("running", "completed"):
+            self.write({"type":"custom","customType":"subagents:record",
+                        "data":{"type":"piw-reviewer","id":"42","status":status,"result":"private"}})
+        old = self.folder / "old.jsonl"
+        old.write_text("{}")
+        os.utime(old, (0,0))
+        (self.folder / "shortcut.jsonl").symlink_to(old)
+        with self.source.open("a") as stream:
+            stream.write('{"incomplete":')
+        text = self.read()
+        self.assertIn("Agent calls: 2 | Recorded workers: 1 piw-reviewer completed", text)
+        self.assertIn("Skipped 1", text)
+        self.assertNotIn("private", text)
+
+    def test_limits_history_and_rejects_control_sequences(self):
+        self.write(message("user",content="first"),
+                   message("assistant",content=[call("Agent","1","")]))
+        for n in range(5):
+            self.write(message("user",content="secret"),
+                       message("assistant", content=[call("\x1b[32m",str(n),"secret")]))
+        text = self.read()
+        self.assertEqual(text.count("Agent calls: 0"),5)
+        self.assertNotIn("\x1b", text)
+        self.assertNotIn("secret", text)

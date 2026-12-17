@@ -1,0 +1,112 @@
+"""Summarise observed Pi actions without printing prompts, tool arguments or results."""
+from collections import Counter, deque
+import json
+from pathlib import Path
+import re
+import sys
+
+from worktrees import history
+
+ROOT = r"(?:~|/root)/\.pi/agent/skills/daily-skills/"
+SKILL = re.compile(ROOT + r"([a-z][a-z0-9-]{0,63})/SKILL\.md")
+EXPANSION = re.compile(r'^<skill name="([a-z][a-z0-9-]{0,63})" location="' + ROOT + r'\1/SKILL\.md">')
+TOOLS = {"read", "ls", "find", "grep", "bash", "edit", "write", "Agent", "codemode",
+         "piw_diff", "piw_claim", "piw_integrate", "piw_recovery", "get_subagent_result", "web_search"}
+STATES = {"running", "completed", "failed", "stopped", "error", "aborted", "queued"}
+
+
+def requested(message):
+    content = message.get("content", [])
+    if isinstance(content, list):
+        content = next((b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text"), "")
+    if isinstance(content, str) and "</skill>" in content:
+        match = EXPANSION.match(content)
+        if match:
+            return match[1]
+
+
+def timeline(path):
+    recent = deque(maxlen=5)
+    pending = {}
+    current = None
+    skipped = 0
+    with path.open("rb") as stream:
+        for line in stream:
+            try:
+                row = json.loads(line)
+            except (ValueError, UnicodeError):
+                skipped += 1
+                continue
+            if not isinstance(row, dict):
+                continue
+            if row.get("customType") == "subagents:record" and current:
+                data = row.get("data")
+                if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+                    continue
+                owner = next((turn for turn in recent if data["id"] in turn["workers"]), current)
+                role = data.get("type")
+                role = role if role in ("piw-implementer", "piw-reviewer") else "other worker"
+                status = data.get("status")
+                status = status if isinstance(status, str) and status in STATES else "unknown"
+                owner["workers"][data["id"]] = role + " " + status
+            if row.get("type") != "message" or not isinstance(row.get("message"), dict):
+                continue
+            message = row["message"]
+            role = message.get("role")
+            if role == "user":
+                current = dict(expanded=requested(message), skills=[], workers={}, calls=Counter(), steps=[])
+                recent.append(current)
+                pending.clear()
+            elif current and role == "assistant":
+                content = message.get("content")
+                for part in content if isinstance(content, list) else []:
+                    if not isinstance(part, dict) or part.get("type") != "toolCall":
+                        continue
+                    name = part.get("name")
+                    name = name if isinstance(name, str) and name in TOOLS else "other"
+                    current["calls"][name] += 1
+                    if len(current["steps"]) < 16:
+                        current["steps"].append(name)
+                    args = part.get("arguments")
+                    if name == "read" and isinstance(args, dict) and isinstance(part.get("id"), str):
+                        match = SKILL.fullmatch(str(args.get("path", "")))
+                        if match:
+                            pending[part["id"]] = match[1]
+            elif current and role == "toolResult" and message.get("toolName") == "read":
+                call_id = message.get("toolCallId")
+                skill = pending.pop(call_id, None) if isinstance(call_id, str) else None
+                if skill and message.get("isError") is False and skill not in current["skills"]:
+                    current["skills"].append(skill)
+    return recent, skipped
+
+
+def report(folder, number):
+    if folder.is_symlink():
+        raise ValueError("Expected a regular Pi history folder")
+    files = [p for p in folder.glob("*.jsonl") if not p.is_symlink() and p.is_file()]
+    if not files:
+        return "No saved Pi conversation for this session."
+    turns, skipped = timeline(max(files, key=lambda p: (p.stat().st_mtime_ns, p.name)))
+    lines = [f"Pi {number} | Latest saved conversation | Recent requests in reverse order"]
+    for index, turn in enumerate(reversed(turns)):
+        lines.append("Latest request" if index == 0 else f"Earlier request (-{index})")
+        lines.append("  Skill command expanded: " + (turn["expanded"] or "none"))
+        lines.append("  Daily Skills opened with read: " + (", ".join(turn["skills"]) or "none observed"))
+        workers = Counter(turn["workers"].values())
+        summary = ", ".join(f"{count} {state}" for state, count in sorted(workers.items()))
+        lines.append(f"  Tintin Agent calls: {turn['calls']['Agent']} | Recorded workers: " + (summary or "none"))
+        steps = " > ".join(turn["steps"]) or "none"
+        if sum(turn["calls"].values()) > len(turn["steps"]):
+            steps += " > ..."
+        lines.append("  Tool calls: " + steps)
+    if skipped:
+        lines.append(f"Skipped {skipped} unreadable or incomplete records.")
+    lines.append("Parent calls only. File access alone cannot confirm the method was followed. Shell reads and worker tools are excluded.")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    try:
+        print(report(history(sys.argv[1]), sys.argv[1]))
+    except (OSError, ValueError):
+        sys.exit("Could not read the saved Pi activity. Check piw sessions and retry.")

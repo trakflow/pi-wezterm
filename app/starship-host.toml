@@ -1,0 +1,50 @@
+# Default Starship prompt for the Windows host
+# Project icons use files only; the project's runtimes remain in its container.
+add_newline = false
+format = "$directory$git_branch$git_status${custom.dotnet}${custom.nodejs}${custom.python}${custom.rust}${custom.golang}${custom.java}$line_break$character"
+
+[directory]
+format = "[\uf07b $path]($style)[$read_only]($read_only_style) "
+truncation_length = 3
+read_only = " \uf023"
+
+[git_branch]
+symbol = "\ue0a0 "
+
+[custom.dotnet]
+detect_extensions = ["csproj", "fsproj", "sln", "slnx"]
+detect_files = ["global.json", "Directory.Build.props", "Directory.Packages.props"]
+symbol = "\ue77f "
+format = "[$symbol]($style)"
+style = "bold blue"
+
+[custom.nodejs]
+detect_files = ["package.json", ".node-version", ".nvmrc"]
+symbol = "\ue718 "
+format = "[$symbol]($style)"
+style = "bold green"
+
+[custom.python]
+detect_extensions = ["py"]
+detect_files = ["pyproject.toml", "requirements.txt", ".python-version"]
+symbol = "\ue73c "
+format = "[$symbol]($style)"
+style = "bold yellow"
+
+[custom.rust]
+detect_files = ["Cargo.toml"]
+symbol = "\ue7a8 "
+format = "[$symbol]($style)"
+style = "bold red"
+
+[custom.golang]
+detect_files = ["go.mod"]
+symbol = "\ue627 "
+format = "[$symbol]($style)"
+style = "bold cyan"
+
+[custom.java]
+detect_files = ["pom.xml", "build.gradle", "build.gradle.kts"]
+symbol = "\ue738 "
+format = "[$symbol]($style)"
+style = "bold red"

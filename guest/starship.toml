@@ -1,0 +1,28 @@
+# Default sandbox prompt. Personal Starship settings take precedence.
+add_newline = false
+format = "$directory$git_branch$git_status$dotnet$nodejs$python$rust$golang$java$cmd_duration$line_break$character"
+
+[directory]
+truncation_length = 3
+read_only = " \uf023"
+
+[git_branch]
+symbol = "\ue0a0 "
+
+[dotnet]
+symbol = "\ue77f "
+
+[nodejs]
+symbol = "\ue718 "
+
+[python]
+symbol = "\ue73c "
+
+[rust]
+symbol = "\ue7a8 "
+
+[golang]
+symbol = "\ue627 "
+
+[java]
+symbol = "\ue738 "
