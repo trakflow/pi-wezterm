@@ -121,20 +121,26 @@ For a quick look at uncommitted changes, save your files and use **Ctrl+Alt+P** 
 For two Tintin reviewers, use a **writer tab**. The restricted review tab cannot delegate. After combining the changes above, send this to Pi 1.
 
 ```text
-/skill:team Review the changes since v0.1.4 with two read-only Tintin
-reviewers in parallel. Give both the base commit ID and current HEAD.
-Have each verify the comparison with piw_diff and inspect the source.
+/skill:team Review the changes since v0.1.4. Make exactly two parallel
+Agent calls to read-only Tintin reviewers, one per assignment below.
+Give each the base commit ID and current HEAD. Have each verify the
+comparison with piw_diff and reason by inspection only. Only the writer
+can run commands or tests. Copy the assigned fault descriptions verbatim.
 
-Search reviewer, consider two separate faults on a Brave 403. In one,
-fall back to Radius. In the other, reject the request but incorrectly
-put Brave on cooldown. Keep normal 429 handling intact.
-Editor reviewer, remove the sort in your prediction. Check which CLI
-and socket the new test expects first and how it proves the order.
+1. Search reviewer. Send A and B together. Normally a Brave 403 rejects
+   the request and leaves Brave available. Imagine each fault separately
+   with normal 429 handling intact.
+   A. After a Brave 403, the first search incorrectly succeeds via Radius.
+   B. After a Brave 403, the first search rejects but incorrectly puts
+      Brave on cooldown, so the next search skips Brave.
+2. Editor reviewer. Send C only. Check which CLI and socket the new test
+   expects first and how it proves the order.
+   C. The sort is removed, so the unrelated window is tried first.
 
-Pass these exact faults to the reviewers. For each, assume only the new
-test in that file runs. Predict the first failing assertion with its
-file, line and expression, or explain why the test would pass. Keep
-predictions separate from observed results. Leave the checkout unchanged.
+For each fault, assume only the new test in that file runs. Ask for the
+first failing assertion with file, line and expression, or an explanation
+of why the test would pass. Separate predictions from observed results.
+Leave the checkout unchanged.
 ```
 
 Check the activity from **PowerShell**. The second command inspects Pi 2, assuming you used a fresh project with two writers.
@@ -144,7 +150,7 @@ piw activity harness
 piw activity harness -PiSession 2
 ```
 
-Look for two `piw-reviewer` workers marked complete in Pi 1’s activity. Each reviewer should cite the assertion it inspected. Reviewers read the code and predict which assertions would fail. The writer runs the tests.
+Check Pi 1’s `team` request for **two Agent calls** and **two completed `piw-reviewer` workers**. The search reviewer covers both 403 faults. The editor reviewer covers the sort. Check the counts in `piw activity` even if Pi summarises the results under two headings. The writer runs the tests.
 
 To verify those predictions, send this follow-up to **Pi 1**. Check the first failing assertion because a test can stop before it reaches the line a reviewer cited.
 
@@ -157,6 +163,8 @@ alone in each copy. Compare its first failing assertion with the prediction.
 Cite the assertion line from the stack trace.
 Remove your copies. Leave the checkout unchanged.
 ```
+
+If a test unexpectedly passes, check the edit in the disposable copy. In the sample, `quotaError` rules out HTTP 403 before checking for quota messages. Changing only the later check can leave the original behaviour intact.
 
 In **Bash** in the integrated checkout, check the citations against the numbered source, look for unexpected edits and rerun both files.
 
@@ -265,7 +273,7 @@ for (const [i, result] of results.entries()) {
   if (result[1] === "ok") continue
   const block = text.slice(result.index, results[i + 1]?.index)
   const stack = block.split("\n  stack:")[1] ?? ""
-  const frame = stack.match(/(?:file:\/\/|[ (])(\/[^()\n]+:\d+):\d+\)?$/m)
+  const frame = stack.match(/(?:file:\/\/|[ (])(\/.+:\d+):\d+\)?$/m)
   failures.push({ name: result[3], frame: frame?.[1] ?? null })
 }
 const fail = failures.length
@@ -277,7 +285,9 @@ if (expected.some((line, i) => summary[i] !== line)) return incomplete("Inconsis
 return { status: "Complete", pass, fail, failures }
 ```
 
-After integration, expect **31 passes**. In Bash, make three copies to simulate interruptions at different points.
+After integration, expect **31 passes**. For a failing test, `frame` gives the file and line from the stack, including paths such as `src/(orders)/page.test.mjs:6`. If the stack has no file location, `frame` is `null`. The test totals still count.
+
+In Bash, make three copies to simulate interruptions at different points.
 
 ```bash
 sed '/^# pass /,$d' /tmp/harness.tap > /tmp/partial.tap

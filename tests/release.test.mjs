@@ -53,6 +53,10 @@ test("the Code Mode example checks the full TAP report before returning totals",
   assert.equal(result.pass, 1);
   assert.equal(result.fail, 1);
   assert.equal(result.failures[0].frame, "/tmp/page.test.mjs:6");
+  const grouped = report.map(line => line.replace("/tmp/page.test.mjs", "/tmp/src/(orders)/page.test.mjs"));
+  assert.equal((await readReport(grouped)).failures[0].frame, "/tmp/src/(orders)/page.test.mjs:6");
+  const noStack = report.filter(line => !line.includes("stack:") && !line.includes("TestContext"));
+  assert.equal((await readReport(noStack)).failures[0].frame, null);
   const windows = report.join("\r\n").split("\n");
   assert.equal((await readReport(windows, report.indexOf("1..2") + 1)).status, "Complete");
   for (const [fault, broken] of [

@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.12 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.12/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The coordinator instructions now ask Pi to check the requested worker count and look for duplicate assignments before dispatching parallel Tintin calls.
+- The [independent review walkthrough](docs/coding-examples.md#ask-for-two-independent-reviews) assigns both Brave 403 faults to one reviewer and the editor sort to another. It shows how to verify the assignment count with `piw activity` and check each prediction in a disposable copy.
+- The [Code Mode script](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) now preserves failure locations in paths with parentheses, such as `src/(orders)/page.test.mjs:6`. Regression tests cover these paths and reports with no stack trace.
+
 ## v0.1.11 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.11/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
