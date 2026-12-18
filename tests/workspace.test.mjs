@@ -4,13 +4,21 @@ import { registerWorkspace, reviewChanges } from "../guest/workspace.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 test("a review covers unborn HEAD, subfolders and bounded new files without following links", t => {
   const dir = mkdtempSync(join(tmpdir(), "piw-review-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], {stdio:"pipe"});
-  assert.match(reviewChanges(dir), /No Git checkout/);
+  // A project-local TEMP can otherwise make Git discover the parent checkout.
+  const ceiling = process.env.GIT_CEILING_DIRECTORIES;
+  try {
+    process.env.GIT_CEILING_DIRECTORIES = dirname(dir);
+    assert.match(reviewChanges(dir), /No Git checkout/);
+  } finally {
+    if (ceiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+    else process.env.GIT_CEILING_DIRECTORIES = ceiling;
+  }
   git("init", "-q", "-b", "main");
   mkdirSync(join(dir, "sub"));
   writeFileSync(join(dir, ".gitignore"), "private\n");

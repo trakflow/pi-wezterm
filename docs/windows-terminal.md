@@ -87,7 +87,7 @@ A different keyboard layout or a system hotkey can affect which combinations rea
 
 1. Arrange tabs and splits in one managed window. Wait for each prompt. Use **Ctrl+Alt+R** to label tabs such as **API**, **Tests** and **Logs**.
 2. Press **Ctrl+Alt+L** and choose **Save current window**. Name it `api-tests`. Names start with a letter and use up to 36 letters, digits or hyphens. Names are stored in lowercase.
-3. Select the name later to add that layout to the window. A mixed layout can reopen Pi sessions. To make an all-Windows layout, save a window containing only Windows tabs.
+3. Select the name later to add its tabs to the current window. A mixed layout can reopen Pi sessions. If you already ran `piw resume`, the layout adds another copy of any Windows tabs you restored. To open only the saved layout, run `piw open` with the managed window closed and choose **Saved layouts** → your layout name.
 4. To update a layout, save under the same name and confirm replacement. **Remove a saved layout** deletes the saved definition after confirmation. Open tabs and project files remain.
 
 A named layout records the visible tabs, split geometry, focused pane, folders, titles and project/session identifiers. It excludes deferred projects, output, shell command lines, credentials and clipboard contents. Keep secrets out of titles. Files live in `%LOCALAPPDATA%\PiWezTerm\layouts`.

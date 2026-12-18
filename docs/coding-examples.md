@@ -119,14 +119,15 @@ show the two commits. Keep everything local.
 
 For a quick look at uncommitted changes, save your files and use **Ctrl+Alt+P** → **Review current files** from the relevant writer. That tab can read the files and use `piw_diff`.
 
-For two Tintin reviewers, use a **writer tab**. The restricted review tab cannot delegate. After combining the changes above, send this to Pi 1.
+For two Tintin reviewers, use a **writer tab**. The writer can delegate and run Git. Each reviewer has its own `piw_diff` tool for inspecting the comparison. The writer won't find that tool in Code Mode. After combining the changes above, send this to Pi 1.
 
 ```text
 /skill:team Review the changes since v0.1.4. Make exactly two parallel
 Agent calls to read-only Tintin reviewers, one per assignment below.
-Give each the base commit ID and current HEAD. Have each verify the
-comparison with piw_diff and reason by inspection only. Only the writer
-can run commands or tests. Copy the assigned fault descriptions verbatim.
+As the writer, use Git to get the full commit IDs for v0.1.4 and HEAD
+and give both IDs to each reviewer. Only the reviewers need piw_diff.
+Tell each to call it with the base commit ID and verify HEAD before
+reasoning by inspection. Copy the assigned fault descriptions verbatim.
 
 1. Search reviewer. Send A and B together. Normally a Brave 403 rejects
    the request and leaves Brave available. Imagine each fault separately

@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.15 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.15/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- The [independent review example](docs/coding-examples.md#ask-for-two-independent-reviews) has the writer resolve both commit IDs with Git and each Tintin reviewer check them with `piw_diff`.
+- The [Windows guide](docs/windows-terminal.md#save-a-layout) explains how to reopen a mixed layout without duplicating Windows tabs.
+- The workspace test now isolates Git discovery when the temporary folder is inside another checkout.
+
 ## v0.1.14 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.14/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
