@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.18 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.18/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- When you [resume the same Tintin reviewers](docs/coding-examples.md#ask-for-two-independent-reviews), `piw activity` shows the new results and timing under the follow-up request. The first round keeps its own timing.
+- After you close a tab or pane, WezTerm rechecks the [saved layout](docs/guide.md#daily-use-and-recovery) after two seconds, even when the window is idle. The status bar skips a refresh if a tab disappears while it reads the panes.
+- Pi’s writer instructions now tell it to keep Git hooks enabled, fix failed checks and retry the commit or push.
+
 ## v0.1.17 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.17/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.

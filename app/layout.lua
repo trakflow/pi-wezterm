@@ -301,7 +301,15 @@ local function save(window)
   -- close only once the smaller layout has remained open for two seconds.
   if count < (G.piw_count or 0) then
     if G.piw_smaller ~= count then
-      G.piw_smaller, G.piw_changed = count, os.time()
+      local changed = os.time()
+      G.piw_smaller, G.piw_changed = count, changed
+      -- An idle background window may not get another status refresh.
+      -- Re-read the live window, never save a captured shutdown snapshot.
+      w.time.call_after(2,function()
+        if G.piw_smaller ~= count or G.piw_changed ~= changed then return end
+        local ok,live = pcall(window.mux_window,window)
+        if ok and live then M.save(window) end
+      end)
       return
     end
     if os.time() - G.piw_changed < 2 then return end

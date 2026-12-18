@@ -162,11 +162,14 @@ function Start-Fixture {
     if ($env:PIW_MODE -eq 'sandbox') {
         . "$dir\quick.ps1"
         $found = $false
-        for ($i = 0; !$found -and $i -lt 10; $i++) {
+        # Cold GUI startup can outlast a fixed 2.5s polling window under load.
+        # Check for the requested class while the short-lived fixture is alive.
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!$found -and !$proc.HasExited -and $timer.Elapsed.TotalSeconds -lt 12) {
             Start-Sleep -Milliseconds 250
             $found = Show-PiwWindow -Class 'PiWezTerm-sandbox-demo'
         }
-        if (!$found -or (Show-PiwWindow -Class 'PiWezTerm-sandbox-wrong')) { throw 'Window detection failed.' }
+        if (!$found -or (Show-PiwWindow -Class 'PiWezTerm-sandbox-wrong')) { throw "Window detection failed. See $work" }
     }
     if (!$proc.WaitForExit(14000)) { throw "Timed out. See $work" }
     if ($proc.ExitCode -gt 0) { throw "Fixture failed $($proc.ExitCode). See $work" }

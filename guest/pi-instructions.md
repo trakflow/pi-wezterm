@@ -58,6 +58,8 @@ The user can describe the outcome in plain language. Choose relevant skills inde
 
 ### Ship completed work
 
+Keep the repository’s configured Git hooks enabled for commits and pushes. Do not use `--no-verify`, override `core.hooksPath` or disable checks with environment variables to get past a hook. If a hook fails, inspect its output, fix the cause and retry normally. Report any unresolved failure.
+
 Only the coordinating writer integrates and publishes. Use `piw_integrate` in the intended checkout to hold one repository lock across the final target check, merge, tests and any authorised push. Run a single foreground sequence. If another writer holds the lock, wait and check the target again. Never bypass the lock.
 
 Compare full commit IDs on both sides of a Git precondition. Resolve an abbreviated hash with `git rev-parse --verify`. For parallel branches, inspect their common ancestor and the changes on each side. Require a fast-forward only when the repository workflow calls for it. If a step fails, check the reported line and current Git state before retrying.

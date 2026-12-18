@@ -309,6 +309,14 @@ local function run(host)
   refresh(win)
   refresh(win)
   assert(redraws==1)
+  -- A closing tab may disappear after the tab list was read.
+  opened[2]={panes=function() error('tab id 7 not found in mux') end}
+  refresh(win)
+  assert(redraws==1)
+  opened[2]={panes=function() error('unexpected pane failure') end}
+  local ok,err=pcall(refresh,win)
+  assert(not ok and tostring(err):find('unexpected pane failure',1,true))
+  opened[2]=nil
   if not host then
     local native={}
     assert(#storage.overrides.hyperlink_rules>#w.default_hyperlink_rules())

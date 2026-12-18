@@ -120,6 +120,35 @@ class Activity(unittest.TestCase):
         self.assertNotIn("Reviewer timing", text)
         self.assertEqual(text.count("Recorded workers: none"), 5)
 
+    def test_resumed_reviewers_keep_each_requests_timing(self):
+        def record(ident, start, end=None):
+            return {"customType": "subagents:record",
+                    "data": {"id": ident, "type": "piw-reviewer",
+                             "status": "running" if end is None else "completed",
+                             "startedAt": start, "completedAt": end}}
+
+        def dispatch(ident):
+            return message("toolResult", toolName="Agent",
+                           details={"status": "background", "agentId": ident})
+
+        self.write(message("user"), dispatch("a"), dispatch("b"),
+                   record("a", 100, 200), record("b", 150, 250),
+                   message("user"), record("a", 300), dispatch("a"),
+                   record("a", 300, 350), dispatch("b"), message("user"),
+                   record("b", 350, 400), record("b", 150, 250))
+        latest, resumed, original = self.read().split("Earlier request")
+        self.assertIn("Recorded workers: none", latest)
+        self.assertIn("Reviewer timing: sequential", resumed)
+        self.assertIn("Reviewer timing: overlapping", original)
+
+        for _ in range(5):
+            self.write(message("user"))
+        self.write(record("a", 500), record("b", 510), dispatch("a"), dispatch("b"),
+                   record("a", 500, 550), record("b", 510, 600))
+        latest = self.read().split("Earlier request")[0]
+        self.assertIn("2 piw-reviewer completed", latest)
+        self.assertIn("Reviewer timing: overlapping", latest)
+
     def test_background_dispatch_can_precede_the_first_worker_record(self):
         self.write(message("user"), message("assistant", content=[call("Agent", "a", "private")]),
                    message("toolResult", toolName="Agent", isError=False,

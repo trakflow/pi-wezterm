@@ -3,6 +3,7 @@ local root = w.config_dir .. '/../app'
 local function test(launch, initial, expected)
   local envs={PIW_MODE='tabs',PIW_HOST_DIR='C:/tmp',PIW_LAUNCH=launch,PIW_PROFILE='demo',PIW_LOGON_PROFILES='demo,other'}
   local hooks,opened,files={}, {}, {}
+  local now,delay,after_close=os.time()
   local id1='piw-demo-0123456789ab'
   local id2='piw-other-0123456789ab'
   files['piw-demo.box']=id1
@@ -22,6 +23,7 @@ local function test(launch, initial, expected)
   local function tail(s) return s:match('[^/]+$') end
   local fake=setmetatable({
     config_dir=root,GLOBAL={},mux={},
+    time={call_after=function(seconds,callback) delay,after_close=seconds,callback end},
     action_callback=function(f) return f end,
     action=setmetatable({}, {__index=function() return function(opts) return opts end end}),
     on=function(h,f) hooks[h]=f end,
@@ -29,7 +31,7 @@ local function test(launch, initial, expected)
   },{__index=w})
   local env=setmetatable({
     require=function() return fake end,
-    os={time=os.time,getenv=function(n)return envs[n]end,
+    os={time=function()return now end,getenv=function(n)return envs[n]end,
         remove=function(s) files[tail(s)]=nil; return true end,
         rename=function(s,t) files[tail(t)]=files[tail(s)]; files[tail(s)]=nil; return true end},
     io={open=function(path,mode)
@@ -82,9 +84,12 @@ local function test(launch, initial, expected)
   elseif launch=='all' then
     assert(save()==3 and not layout.has_windows())
     table.remove(ts,3)
-    save()
-    fake.GLOBAL.piw_changed=os.time()-3
-    assert(save()==2 and layout.restore_windows(win),'last Windows tab lost while Pi stayed open')
+    assert(save()==3,'overwrote layout during shutdown grace period')
+    assert(delay and delay>=2 and after_close,'missing delayed save for an idle window')
+    now=now+delay
+    after_close()
+    assert(#w.json_parse(files['workspace.json']).tabs==2,'closed tab persisted while idle')
+    assert(layout.restore_windows(win),'last Windows tab lost while Pi stayed open')
     assert(not layout.restore_windows(win),'duplicated the recovered tab')
   elseif initial=='prior' then
     save()

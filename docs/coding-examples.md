@@ -164,6 +164,8 @@ Check Pi 1’s `team` request for **two Agent calls**, **two completed `piw-revi
 
 If you check while the reviews are running, look for `2 piw-reviewer running`. Run the command again after both finish to see the timing. If you sent another message in the meantime, look under **Earlier request** for the original `team` command.
 
+To try a second round, ask Pi to `Resume both reviewers in parallel in the background. Have each one verify the first failing assertion against the numbered source lines. Keep the checkout read-only.` Check the follow-up request for its own pair of completed reviews and timing. The first round keeps its original timing while it remains in the last five requests.
+
 To verify those predictions, send this follow-up to **Pi 1**. Check the first failing assertion because a test can stop before it reaches the line a reviewer cited.
 
 ```text

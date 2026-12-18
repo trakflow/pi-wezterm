@@ -145,11 +145,12 @@ return function(layout)
 
   -- Keep cache entries per window. Tab selection and OSC events can fire much
   -- faster than the refresh interval. No shell commands run in the renderer.
-  local function refresh(window)
+  local function render(window)
     local mux = window:mux_window()
     local tabs = mux:tabs()
-    if #tabs == 0 or not window:active_pane() or not window:active_tab() then return end
-    local current = layout.vars(window:active_pane())
+    local pane,tab = window:active_pane(),window:active_tab()
+    if #tabs == 0 or not pane or not tab then return end
+    local current = layout.vars(pane)
     layout.sync_mouse(window,current.PIW_KIND)
     local profile = current.PIW_PROFILE
     local host_shell = not profile
@@ -171,7 +172,7 @@ return function(layout)
     elseif multiple or current.PIW_KIND == 'setup' then
       model = ''
     end
-    local cols = window:active_tab():get_size().cols
+    local cols = tab:get_size().cols
     local root = not host_shell and current.PIW_GUEST == 'root'
     local count = current.PIW_KIND == 'attach' and tonumber((current.PIW_AGENTS or ''):match('^%d%d?%d?%d?$')) or 0
     local agents = count > 0 and (count == 1 and '1 agent' or tostring(count)..' agents') or ''
@@ -179,7 +180,7 @@ return function(layout)
     local key = 'piw_editor_'..mux:window_id()
     local notice = G[key]
     if notice then
-      if notice.pane == window:active_pane():pane_id() and os.time() < notice.until_time then return end
+      if notice.pane == pane:pane_id() and os.time() < notice.until_time then return end
       G[key] = false
     end
     local branch = (current.PIW_KIND == 'attach' or current.PIW_KIND == 'shell') and current.PIW_BRANCH or ''
@@ -218,6 +219,13 @@ return function(layout)
     G.piw_tab_limit = math.max(2,math.min(32,math.floor((cols-cells-5)/#tabs)))
     window:set_right_status(w.format(items))
     G[cache] = signature
+  end
+
+  local function refresh(window)
+    -- A tab or pane can close between listing it and reading its data.
+    -- Leave the cache intact and let the next tick read the new layout.
+    local ok,err = pcall(render,window)
+    if not ok and not tostring(err):find('id %d+ not found in mux') then error(err,0) end
   end
 
   w.on('user-var-changed',function(window,pane,key,value)

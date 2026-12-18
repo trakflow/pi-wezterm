@@ -38,9 +38,10 @@ def reviewer_timing(intervals):
 
 def timeline(path):
     recent = deque(maxlen=5)
-    # Remember only the request number for older workers. A late completion
-    # must not move to a newer request when its original turn leaves the deque.
-    worker_requests = {}
+    # Tintin reuses an ID when a reviewer resumes. Keep the owner of each
+    # run even after its turn leaves the deque, so replays stay on that turn.
+    run_requests = {}
+    active_requests = {}
     request_number = 0
     pending = {}
     current = None
@@ -58,20 +59,29 @@ def timeline(path):
                 data = row.get("data")
                 if not isinstance(data, dict) or not isinstance(data.get("id"), str):
                     continue
-                origin = worker_requests.setdefault(data["id"], request_number)
+                worker_id = data["id"]
+                start = data.get("startedAt")
+                run = (worker_id, start if type(start) is int else None)
+                # A background dispatch can arrive before or after the running
+                # record. A queued worker may get a new start time on launch.
+                origin = run_requests.setdefault(run, active_requests.get(worker_id, request_number))
+                status = data.get("status")
+                status = status if isinstance(status, str) and status in STATES else "unknown"
+                if status in ("queued", "running"):
+                    active_requests.setdefault(worker_id, origin)
+                elif active_requests.get(worker_id) == origin:
+                    del active_requests[worker_id]
                 age = request_number - origin
                 if age >= len(recent):
                     continue
                 owner = recent[-1 - age]
                 role = data.get("type")
                 role = role if role in ("piw-implementer", "piw-reviewer") else "other worker"
-                status = data.get("status")
-                status = status if isinstance(status, str) and status in STATES else "unknown"
-                owner["workers"][data["id"]] = role + " " + status
+                owner["workers"][worker_id] = role + " " + status
                 if role == "piw-reviewer" and status == "completed":
-                    owner["reviews"][data["id"]] = (data.get("startedAt"), data.get("completedAt"))
+                    owner["reviews"][worker_id] = (start, data.get("completedAt"))
                 else:
-                    owner["reviews"].pop(data["id"], None)
+                    owner["reviews"].pop(worker_id, None)
             if row.get("type") != "message" or not isinstance(row.get("message"), dict):
                 continue
             message = row["message"]
@@ -101,7 +111,7 @@ def timeline(path):
                 if isinstance(details, dict) and details.get("status") == "background" and not message.get("isError"):
                     worker_id = details.get("agentId")
                     if isinstance(worker_id, str) and worker_id:
-                        worker_requests.setdefault(worker_id, request_number)
+                        active_requests.setdefault(worker_id, request_number)
             elif current and role == "toolResult" and message.get("toolName") == "read":
                 call_id = message.get("toolCallId")
                 skill = pending.pop(call_id, None) if isinstance(call_id, str) else None
