@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.11 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.11/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The [Code Mode script](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) now detects a report cut midway through the final duration, even when the remaining digits look valid. It also rejects duplicate plans and conflicting summary counts.
+- The script handles Windows line endings across chunk boundaries. A new example shows how to reproduce a cut through the last line, and the release tests cover these cases.
+- The [README walkthrough](README.md#code-mode) asks Pi to return JSON, distinguish the final duration from individual test timings and find the failing line even when the report is saved outside the project.
+
 ## v0.1.10 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.10/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

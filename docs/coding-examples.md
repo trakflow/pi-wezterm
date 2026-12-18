@@ -242,9 +242,9 @@ const lines = []
 for (let offset = 1; ; ) {
   const chunk = await tools.read({ path, offset })
   if (typeof chunk !== "string") return incomplete("Could not read text")
-  const more = chunk.match(/\n\n\[[^\n]*Use offset=(\d+) to continue\.\]\s*$/)
+  const more = chunk.match(/\r?\n\r?\n\[[^\n]*Use offset=(\d+) to continue\.\]\s*$/)
   if (!more) {
-    lines.push(...chunk.trimEnd().split(/\r?\n/))
+    lines.push(...chunk.split(/\r?\n/))
     break
   }
   const part = chunk.slice(0, more.index).split(/\r?\n/)
@@ -253,6 +253,8 @@ for (let offset = 1; ; ) {
   offset += part.length
 }
 
+if (lines.at(-1) !== "") return incomplete("Unfinished final line")
+while (lines.at(-1) === "") lines.pop()
 if (!/^# duration_ms \d+(\.\d+)?$/.test(lines.at(-1))) return incomplete("Missing final duration")
 const text = lines.join("\n")
 const results = [...text.matchAll(/^(ok|not ok) (\d+) - (.+)$/gm)]
@@ -268,22 +270,25 @@ for (const [i, result] of results.entries()) {
 }
 const fail = failures.length
 const pass = n - fail
-for (const expected of ["1.." + n, "# tests " + n, "# pass " + pass, "# fail " + fail]) {
-  if (!lines.includes(expected)) return incomplete("Missing or inconsistent " + expected)
-}
+const summary = lines.filter(line => /^(\d+\.\.|# (tests|pass|fail|duration_ms)\b)/.test(line))
+const expected = ["1.." + n, "# tests " + n, "# pass " + pass, "# fail " + fail, lines.at(-1)]
+if (summary.length !== expected.length) return incomplete("Missing or duplicate plan or summary field")
+if (expected.some((line, i) => summary[i] !== line)) return incomplete("Inconsistent plan or counts")
 return { status: "Complete", pass, fail, failures }
 ```
 
-After integration, expect **31 passes**. In Bash, make two copies to simulate interruptions at different points.
+After integration, expect **31 passes**. In Bash, make three copies to simulate interruptions at different points.
 
 ```bash
 sed '/^# pass /,$d' /tmp/harness.tap > /tmp/partial.tap
 sed '/^# duration_ms /,$d' /tmp/harness.tap > /tmp/no-duration.tap
+head -c -2 /tmp/harness.tap > /tmp/cut-duration.tap
 ```
 
-Repeat the script for each copy, changing only `path`. Both should return **Incomplete report**.
+Repeat the script for each copy, changing only `path`. All three should return **Incomplete report**.
 
 - `/tmp/partial.tap` still has all 31 results and the plan. The pass and fail counts are missing.
 - `/tmp/no-duration.tap` has matching counts. Only the final `# duration_ms` line is missing. The indented `duration_ms` values belong to individual tests.
+- `/tmp/cut-duration.tap` loses the last digit and the newline. The remaining digits can still look like a valid duration. Node ends the line with a newline, so the script checks for it before discarding blank lines.
 
 These checks apply to the Node reports in this walkthrough. For a different CI log, [copy it into the sandbox](guide.md#shortcuts) and tell Pi what marks a completed run. Use Pi’s `tools.read` to inspect files in Code Mode. Importing Node’s `node:fs` inside the script fails.

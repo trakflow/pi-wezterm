@@ -122,20 +122,26 @@ Then ask the **Pi writer** in the same project.
 Use one Code Mode call to validate /tmp/pager.tap. No preview calls.
 Inside the script, tools.read({path, offset}) returns text. Start at
 line 1 and follow any “Use offset=N” notices. Keep all log text inside
-the script. Apply trimEnd() to the assembled text before splitting lines.
+the script. First check that the file ends with a newline. A cut through
+the duration can leave a plausible number. Then ignore trailing blank lines.
 
-Require numbered results 1 through N, a matching 1..N plan, matching
-# tests, # pass and # fail counts, and a numeric # duration_ms on the
-last non-empty line.
-If any check fails, return only "Incomplete report" and the reason. Stop.
-Otherwise return pass and fail totals and the name of each failed test.
-For its assertion line, skip the "location:" field (test declaration).
-Search only the indented frames under "stack:" for the first project
-file and line, including file:/// URLs. If the stack is missing, say
-so and keep the totals.
+Require numbered results 1 through N and exactly one matching 1..N plan.
+Read summary fields only from lines starting with "# " in column one.
+Check that # tests, # pass and # fail each appear once and match the results.
+The last non-empty line must match /^# duration_ms \d+(\.\d+)?$/.
+Ignore indented duration_ms: values. Those belong to individual tests.
+
+Return only the script's JSON for this file as it is now.
+If a check fails, return {status: "Incomplete report", reason}.
+Otherwise return {status: "Complete", pass, fail, failures}. For each
+failure return only {name, file, line}. Take file and line from the first
+file:/// frame under "stack:", even outside the report directory. Skip
+"location:" and "failureType:". Use null for a missing file or line.
 ```
 
-Before the fix, expect one failure. In the original example the test starts on line 5 and the assertion fails on line 6. After the fix, rerun the Bash command to refresh the file and expect three passes. [Try a larger run and a truncated report](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation)
+Before the fix, expect one failure. In the original example the test starts on line 5 and the assertion fails on line 6. After the fix, rerun the Bash command to refresh the file and expect three passes.
+
+For repeatable checks, use the [tested Code Mode script](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) and change `path` to `"/tmp/pager.tap"`. The guide also shows how to cut a report short in three places.
 
 ## Connect your tools
 

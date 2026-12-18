@@ -37,12 +37,15 @@ test("the Code Mode example checks the full TAP report before returning totals",
     "  stack: |-", "    TestContext.<anonymous> (file:///tmp/page.test.mjs:6:10)", "  ...",
     "1..2", "# tests 2", "# pass 1", "# fail 1", "# duration_ms 15.2", ""
   ];
-  const readReport = rows => summarize({
+  const readReport = (rows, split = 7) => summarize({
     async read({ path, offset }) {
       assert.equal(path, "/tmp/harness.tap");
-      if (offset === 1) return rows.slice(0, 7).join("\n") + "\n\n[More lines. Use offset=8 to continue.]";
-      assert.equal(offset, 8);
-      return rows.slice(7).join("\n");
+      if (offset === 1) {
+        const notice = `[More lines. Use offset=${split + 1} to continue.]`;
+        return rows.slice(0, split).join("\n") + "\n\n" + notice;
+      }
+      assert.equal(offset, split + 1);
+      return rows.slice(split).join("\n");
     }
   });
   const result = await readReport(report);
@@ -50,14 +53,19 @@ test("the Code Mode example checks the full TAP report before returning totals",
   assert.equal(result.pass, 1);
   assert.equal(result.fail, 1);
   assert.equal(result.failures[0].frame, "/tmp/page.test.mjs:6");
-  for (const broken of [
-    report.slice(0, report.indexOf("# pass 1")),
-    report.slice(0, report.indexOf("# duration_ms 15.2")),
-    report.map(line => line === "# pass 1" ? "# pass 2" : line),
-    report.filter(line => line !== "ok 1 - first")
+  const windows = report.join("\r\n").split("\n");
+  assert.equal((await readReport(windows, report.indexOf("1..2") + 1)).status, "Complete");
+  for (const [fault, broken] of [
+    ["cut before counts", [...report.slice(0, report.indexOf("# pass 1")), ""]],
+    ["cut before duration", [...report.slice(0, -2), ""]],
+    ["cut inside duration", [...report.slice(0, -2), "# duration_ms 1"]],
+    ["conflicting pass counts", report.flatMap(line => line === "# pass 1" ? [line, "# pass 2"] : [line])],
+    ["duplicate plan", report.flatMap(line => line === "1..2" ? [line, line] : [line])],
+    ["inconsistent pass count", report.map(line => line === "# pass 1" ? "# pass 2" : line)],
+    ["missing result", report.filter(line => line !== "ok 1 - first")]
   ]) {
     const summary = await readReport(broken);
-    assert.equal(summary.status, "Incomplete report");
+    assert.equal(summary.status, "Incomplete report", fault);
     assert.ok(summary.reason);
     assert.ok(!("pass" in summary || "fail" in summary));
   }
