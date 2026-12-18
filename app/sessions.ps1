@@ -38,7 +38,8 @@ function Invoke-PiwSessionCommand([string]$Box) {
                 $dir = if ($n -eq 1) { '/work' } else { [IO.File]::ReadAllText("$folder\$n.dir") }
                 $task = $tasks.([string]$n)
                 $unfinished = if ($state -ne 'running') { [int]$task.unfinished }
-                [pscustomobject]@{ Pi=$n; State=$state; Clients=[int]$live[[string]$n]; Folder=$dir; Title=$label; Mode=$task.mode; Claims=($task.claims -join ', '); Unfinished=$unfinished }
+                [pscustomobject]@{ Pi=$n; State=$state; Clients=[int]$live[[string]$n]; Folder=$dir; Title=$label; Mode=$task.mode
+                    Branch=$task.branch; Changes=$task.changes; Claims=($task.claims -join ', '); Unfinished=$unfinished }
             }
             return
         }

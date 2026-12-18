@@ -114,6 +114,23 @@ class Tasks(unittest.TestCase):
         self.assertEqual(summary["1"]["claims"], ["ticket:12"])
         self.assertEqual(wt.read("1"), prior)
 
+    def test_session_status_is_live_and_missing_checkout_does_not_hide_other_writers(self):
+        source = self.commit()
+        (source / "value").write_text("first")
+        self.open(1, "resume", wt.WORK)
+        writer = Path(self.open(2, "auto", self.repo)["dir"])
+        self.open(3, "review", self.repo)
+        (writer / "new-file").write_text("untracked")
+        result = wt.main("summary", "1")
+        self.assertEqual((result["2"]["branch"], result["2"]["changes"]), ("piw/pi-2", "dirty"))
+        self.assertEqual((result["3"]["branch"], result["3"]["changes"]), ("main", "clean"))
+        wt.git(self.repo, "switch", "--detach")
+        wt.git(self.repo, "worktree", "remove", "--force", str(writer))
+        result = wt.main("summary", "1")
+        self.assertEqual(result["2"]["changes"], "unavailable")
+        self.assertTrue(result["3"]["branch"].startswith("detached "))
+        self.assertEqual(result["1"]["changes"], "no Git")
+
     def test_summary_preserves_shared_warning_when_two_writers_predate_git(self):
         self.repo.rename(wt.ROOT / "source")
         self.open(1, "resume", wt.WORK)

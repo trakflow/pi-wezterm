@@ -76,7 +76,7 @@ test("the Code Mode example checks the full TAP report before returning totals",
 });
 
 test("links in the README, examples, field guide and release notes resolve inside the package", () => {
-  for (const doc of ["README.md", "docs/coding-examples.md", "docs/guide.md", "CHANGELOG.md"]) {
+  for (const doc of ["README.md", "docs/coding-examples.md", "docs/guide.md", "docs/windows-terminal.md", "CHANGELOG.md"]) {
     const source = read(doc).replace(/^```[\s\S]*?^```/gm, "");
     for (const [, href] of source.matchAll(/\]\(([^)]+)\)/g)) {
       if (/^https?:\/\//.test(href)) continue;

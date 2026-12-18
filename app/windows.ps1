@@ -66,7 +66,7 @@ function Test-PiwTerminal([string]$Path) {
     return ($LASTEXITCODE -eq 0 -and $version -match '\b(\d{8})-' -and [int]$Matches[1] -ge 20261010)
 }
 
-function Test-PiwBindings([string]$Path, [string]$Config) {
+function Test-PiwBindings([string]$Path, [string]$Config, [switch]$HostOnly) {
     # The December 2026 nightly prints mods before key. Earlier builds print key first.
     $mode = $env:PIW_MODE
     try {
@@ -77,18 +77,19 @@ function Test-PiwBindings([string]$Path, [string]$Config) {
     foreach ($triple in @(
         @('v','CTRL','EmitEvent'),
         @('Insert','SHIFT','EmitEvent'),
-        @('S','CTRL','EmitEvent'),
         @('T','CTRL','EmitEvent'),
-          @('O','CTRL','EmitEvent'),
-          @('n','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
-          @('p','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
-            @('e','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
+        @('O','CTRL','EmitEvent'),
+        @('S','CTRL','EmitEvent'),
+        @('n','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
+        @('p','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
+        @('e','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
         @('r','(CTRL\|ALT|ALT\|CTRL)','PromptInputLine'),
         @('9','(CTRL\|SHIFT|SHIFT\|CTRL)','ActivateTab\(8\)'),
         @('PageUp','(CTRL\|ALT|ALT\|CTRL)','ScrollToPrompt'),
         @('v','(CTRL\|ALT|ALT\|CTRL)','EmitEvent'),
         @('F11','NONE','ToggleFullScreen')
     )) {
+        if ($HostOnly -and $triple[0] -cin 'S','n','p') { continue }
         $binding = $lines -cmatch "key = '$($triple[0])'" -cmatch "mods = '$($triple[1])'" -cmatch $triple[2]
         if (!$binding) { return $false }
     }

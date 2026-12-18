@@ -30,6 +30,8 @@ try {
     Write-PiwFile "$Profiles\piw-other.box.ed25519" 'other'
     $workspace = "$Root\layouts\workspace.json"
     Write-PiwFile $workspace '{"version":2,"id":"workspace","active":2,"tabs":[{"profile":"demo"},{"kind":"host"},{"profile":"other"}]}'
+    $named = "$Root\layouts\named-desk.json"
+    Copy-Item -LiteralPath $workspace -Destination $named
     $Preview = $true
     $reply = 'PURGE demo'
     Remove-PiwProject
@@ -40,6 +42,7 @@ try {
     $reply = 'PURGE demo'
     Remove-PiwProject
     $state = [IO.File]::ReadAllText($workspace) | ConvertFrom-Json
+    if (([IO.File]::ReadAllText($named) | ConvertFrom-Json).tabs.Count -ne 2) { throw 'Named layout kept a purged project.' }
     if (!$script:removed -or [IO.File]::Exists($Record) -or [IO.File]::Exists("$Record.dotnet") -or [IO.File]::Exists($StartupLink) -or
         [IO.Directory]::Exists("$Record.sessions") -or [IO.File]::Exists("$Record.2.name") -or
         $state.active -ne 1 -or $state.tabs.Count -ne 2 -or $state.tabs[1].profile -ne 'other' -or

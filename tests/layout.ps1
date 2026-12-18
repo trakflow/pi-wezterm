@@ -8,6 +8,7 @@ $terminal = Get-PiwTerminal
 $work = Join-Path ([IO.Path]::GetTempPath()) ('piw-layout-' + [guid]::NewGuid().ToString('N'))
 $dir = "$work\app"
 $env:PIW_MODE = 'sandbox'
+$env:PIW_LAUNCH = $null
 $env:PIW_PROFILE = 'demo'
 $env:PIW_FRESH = '0'
 $env:PIW_PWSH = (Get-Content "$Root\shell.json" -Raw -Encoding UTF8 | ConvertFrom-Json).pwsh
@@ -55,6 +56,40 @@ w.on('update-status',function(win,pane)
     local tabs=win:mux_window():tabs_with_info()
     local vars=pane:get_user_vars()
     local cache=w.GLOBAL['piw_bar_'..win:mux_window():window_id()]
+    if os.getenv('PIW_LAUNCH')=='host' then
+      if vars.PIW_STATE=='idle' and not w.GLOBAL.sent then
+        w.GLOBAL.sent=true
+        for _,binding in ipairs(cfg.keys) do
+          if binding.key=='RightArrow' and binding.mods:find('ALT') and not binding.mods:find('SHIFT') then
+            win:perform_action(binding.action,pane)
+            return
+          end
+        end
+      elseif #tabs[1].tab:panes()==2 and vars.PIW_STATE=='idle' then
+        for _,p in ipairs(tabs[1].tab:panes()) do
+          if p:get_user_vars().PIW_DIR~=os.getenv('PIW_HOST_DIR') then return end
+        end
+        log('cold split correct')
+        win:perform_action(w.action.CloseCurrentTab{confirm=false},pane)
+      end
+      return
+    end
+    if os.getenv('PIW_LAUNCH')=='windows' then
+      if not w.GLOBAL.checked then
+        local count=0
+        for _,t in ipairs(tabs) do
+          for _,p in ipairs(t.tab:panes()) do
+            if p:get_user_vars().PIW_KIND~='host' or not p:get_user_vars().PIW_DIR then return end
+            count=count+1
+          end
+        end
+        if count~=3 or #tabs~=2 then return end
+        w.GLOBAL.checked=true
+        log('resumed Windows only')
+      end
+      win:perform_action(w.action.CloseCurrentTab{confirm=false},pane)
+      return
+    end
     if os.getenv('PIW_MODE') == 'tabs' and #tabs == 3 and cache and cache:find('other|',1,true) then
       log('mixed projects restored')
       if vars.PIW_PROFILE == 'untrusted' and vars.PIW_DIR and not w.GLOBAL.test_editor then
@@ -221,6 +256,26 @@ if ([IO.File]::ReadAllText("$dir\file.log").Trim() -cne 'other piw-other-0123456
     throw "Wrong project, file or position in the native open-uri event. See $work"
 }
 Write-Output 'OK native Pi file hyperlink rules and open-uri event resolved a relative file, line and column'
+$env:PIW_HOST_DIR=$work
+$env:PIW_LAUNCH='host'
+$prior = @{version=2;id='workspace';active=3;tabs=@(
+    @{name='Build';kind='host';dir=$folder;focused=$true},
+    @{kind='attach';profile='demo';box='piw-demo-0123456789ab';dir='/work';session='1';focused=$true},
+    @{name='Tests';direction='Right';fraction=0.5;first=@{kind='host';dir=$work;focused=$false};second=@{kind='host';dir=$folder;focused=$true}}
+)}
+Write-PiwFile $path ($prior | ConvertTo-Json -Depth 10)
+Start-Fixture
+$fresh = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+if ($fresh.tabs[0].direction -ne 'Right' -or $fresh.tabs[1].profile -ne 'demo' -or
+    !(Test-Path -LiteralPath "$work\layouts\windows-resume.json")) { throw "Fresh tab overwrote Windows recovery. See $work" }
+$env:PIW_LAUNCH='windows'
+Start-Fixture
+$resumed = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+if ($resumed.tabs.Count -ne 3 -or $resumed.active -ne 2 -or $resumed.tabs[0].name -ne 'Build' -or
+    $resumed.tabs[1].name -ne 'Tests' -or $resumed.tabs[1].second.dir -ne $folder -or !$resumed.tabs[1].second.focused -or
+    $resumed.tabs[2].profile -ne 'demo' -or (Test-Path -LiteralPath "$work\layouts\windows-resume.json") -or
+    [IO.File]::ReadAllText("$dir\test.log") -notmatch 'resumed Windows only') { throw "Windows resume failed. See $work" }
+Write-Output 'OK cold host launch and split kept both Windows tabs, names, focus and paths. Resume deferred Pi.'
 if ([IO.Path]::GetFullPath($work).StartsWith([IO.Path]::GetTempPath() + 'piw-layout-')) {
     Remove-Item -LiteralPath $work -Recurse -Force
 }

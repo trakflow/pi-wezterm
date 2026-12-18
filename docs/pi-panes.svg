@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="306" viewBox="0 0 1000 306" role="img" aria-labelledby="title desc">
+  <title id="title">Pi and Bash in one sandbox</title>
+  <desc id="desc">The Pi writer and the root Bash pane share the pager sandbox. Jev’s selected model appears beside the project name.</desc>
+  <style>
+    text { font: 18px 'JetBrains Mono', Consolas, monospace; fill: #cdcecf; }
+    .caption { font: 600 17px 'Segoe UI', sans-serif; fill:#a8c2df; }
+    .bright { fill:#e7edf7 } .green { fill:#9ac483 } .gold { fill:#f2c178 } .muted { fill:#97abc3 }
+    .tag { font: bold 16px 'Segoe UI', sans-serif; fill:#101826 }
+  </style>
+  <rect width="1000" height="306" rx="12" fill="#131a24"/>
+  <rect x="12" y="12" width="976" height="234" rx="6" fill="#192330"/>
+  <path d="M12 62H988 M500 62V246" stroke="#42566e" stroke-width="2"/>
+  <path d="M16 60H225" stroke="#81b2ec" stroke-width="3"/>
+  <rect x="739" y="22" width="169" height="30" rx="5" fill="#82aada"/>
+  <text class="tag" x="753" y="43">SANDBOX   pager</text>
+  <rect x="914" y="22" width="64" height="30" rx="5" fill="#f2c178"/>
+  <text class="tag" x="924" y="43">ROOT</text>
+  <text x="32" y="43" class="bright">1  pager · Pi 1</text>
+  <text x="257" y="43" class="muted">2  Win · Logs</text>
+  <text x="510" y="43">Jev → chosen model</text>
+  <text x="32" y="100" class="green">Pi 1    /work</text>
+  <text x="32" y="140">Fix the page offset and add tests.</text>
+  <text x="32" y="180" class="muted">Updated page.mjs and page.test.mjs</text>
+  <text x="32" y="215" class="gold">page.test.mjs:6</text>
+  <text x="526" y="100" class="green">/work   main</text>
+  <text x="526" y="140">❯ node --test page.test.mjs</text>
+  <text x="526" y="180" class="green">✔ page 1 starts with the first item</text>
+  <text x="526" y="215">3 passed   0 failed</text>
+  <text x="32" y="281" class="caption">Pi writer   ·   Ctrl+click a file to inspect the edit</text>
+  <text x="526" y="281" class="caption">Bash   ·   Run tests in the writer’s checkout</text>
+</svg>

@@ -36,6 +36,7 @@ function Get-PiwShellBundle([string]$Tool, [string]$Repo, [string]$Windows, [str
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     $hashes = @{}
     foreach ($template in $Windows,$Linux) {
+        if ($TerminalOnly -and $template -eq $Linux) { continue }
         $name = $template.Replace('{version}', $version)
         $asset = @($release.assets | Where-Object name -CEQ $name)
         $url = "https://github.com/$Repo/releases/download/v$version/$name"
@@ -59,6 +60,7 @@ function Get-PiwShellBundle([string]$Tool, [string]$Repo, [string]$Windows, [str
     if (!(Test-Path -LiteralPath $exe)) { Expand-Archive -LiteralPath $zip -DestinationPath $bin -Force }
     $info = Get-PiwToolVersion $exe
     if ($info -notmatch [regex]::Escape($version)) { throw "Could not verify $Tool $version." }
+    if ($TerminalOnly) { return [pscustomobject]@{ exe = $exe } }
     return [pscustomobject]@{
         exe = $exe
         archive = Join-Path $folder $Linux.Replace('{version}', $version)
@@ -76,7 +78,7 @@ function Install-PiwShell {
         foreach ($name in 'starship','zoxide','fzf') {
             $asset = $saved.$name
             if (!$asset -or !(Test-Path -LiteralPath $asset.exe -PathType Leaf) -or
-                !(Test-Path -LiteralPath $asset.archive -PathType Leaf) -or (Get-PiwFileSha256 $asset.archive) -ne $asset.digest) {
+                (!$TerminalOnly -and (!$asset.archive -or !(Test-Path -LiteralPath $asset.archive -PathType Leaf) -or (Get-PiwFileSha256 $asset.archive) -ne $asset.digest))) {
                 $saved = $null
                 break
             }

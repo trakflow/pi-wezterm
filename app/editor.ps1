@@ -43,13 +43,32 @@ Host $Box
     Write-PiwFile "$ProfilePath.ssh-config" ($config + [char]10)
 }
 
+function ConvertFrom-PiwPathHex([string]$Hex) {
+    if ($Hex -cnotmatch '\A(?:[a-fA-F0-9]{2}){1,4096}\z') { throw 'Invalid editor path encoding.' }
+    $bytes = [byte[]]::new($Hex.Length / 2)
+    for ($i=0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [Convert]::ToByte($Hex.Substring($i*2,2),16) }
+    [Text.UTF8Encoding]::new($false,$true).GetString($bytes)
+}
+
+function Resolve-PiwLocalTarget([string]$Hex,[switch]$FileTarget) {
+    $raw = ConvertFrom-PiwPathHex $Hex
+    if ($raw -notmatch '\A[a-z]:[\\/][^\x00-\x1f\x7f:"<>|*?]*\z') { throw 'Expected a local Windows drive path.' }
+    $target = [IO.Path]::GetFullPath($raw)
+    if ($FileTarget -and ![IO.File]::Exists($target)) { throw 'File unavailable. Check the path relative to your PowerShell folder.' }
+    if (!$FileTarget -and ![IO.Directory]::Exists($target)) { throw 'PowerShell directory unavailable.' }
+    return $target
+}
+
+function Get-PiwLocalArguments([string]$Target,[switch]$FileTarget,[string]$Position) {
+    if (!$FileTarget) { return "--folder-uri=$([Uri]::new($Target).AbsoluteUri)" }
+    if ($Position) { '--goto'; $Target += ":$Position" }
+    '"' + $Target + '"'
+}
+
 function Get-PiwEditorUri([string]$Box, [string]$DirHex) {
     $dir = '/work'
     if ($DirHex) {
-        if ($DirHex -cnotmatch '\A(?:[a-fA-F0-9]{2}){1,4096}\z') { throw 'Invalid editor path encoding.' }
-        $bytes = [byte[]]::new($DirHex.Length / 2)
-        for ($i=0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [Convert]::ToByte($DirHex.Substring($i*2,2),16) }
-        $dir = [Text.UTF8Encoding]::new($false,$true).GetString($bytes)
+        $dir = ConvertFrom-PiwPathHex $DirHex
     }
     if ($dir -cnotmatch '\A/[^\x00-\x1f\x7f]*\z' -or $dir -match '/\.{1,2}(/|$)' -or $dir.StartsWith('//')) {
         throw 'Expected an absolute sandbox directory.'

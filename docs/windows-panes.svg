@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="306" viewBox="0 0 1000 306" role="img" aria-labelledby="title desc">
+  <title id="title">Two PowerShell panes on Windows</title>
+  <desc id="desc">A local Git status and a diff in separate PowerShell panes. Both panes use the same Windows directory.</desc>
+  <style>
+    text { font: 18px 'JetBrains Mono', Consolas, monospace; fill: #cdcecf; }
+    .caption { font: 600 17px 'Segoe UI', sans-serif; fill:#a8c2df; }
+    .bright { fill:#e7edf7 } .green { fill:#9ac483 } .gold { fill:#f2c178 } .muted { fill:#97abc3 }
+    .tag { font: bold 16px 'Segoe UI', sans-serif; fill:#101826 }
+  </style>
+  <rect width="1000" height="306" rx="12" fill="#131a24"/>
+  <rect x="12" y="12" width="976" height="234" rx="6" fill="#192330"/>
+  <path d="M12 62H988 M500 62V246" stroke="#42566e" stroke-width="2"/>
+  <path d="M16 60H225" stroke="#81b2ec" stroke-width="3"/>
+  <rect x="848" y="22" width="126" height="30" rx="5" fill="#82aada"/>
+  <text class="tag" x="869" y="43">WINDOWS</text>
+  <text x="32" y="43" class="bright">1  Win · Review</text>
+  <text x="257" y="43" class="muted">2  Win · Logs</text>
+  <text x="32" y="100" class="green">C:\src\pager   main</text>
+  <text x="32" y="140">❯ git status --short --branch</text>
+  <text x="32" y="180">## main</text>
+  <text x="44" y="215" class="gold">M page.mjs</text>
+  <text x="526" y="100" class="green">C:\src\pager   main</text>
+  <text x="526" y="140">❯ git diff</text>
+  <text x="526" y="180" fill="#e37e88" style="fill:#e37e88">- const start = number * size</text>
+  <text x="526" y="215" class="green">+ const start = (number - 1) * size</text>
+  <text x="32" y="281" class="caption">Local checkout   ·   Ctrl+Alt+→ adds a pane</text>
+  <text x="526" y="281" class="caption">Same directory   ·   Ctrl+Shift+Z zooms the diff</text>
+</svg>

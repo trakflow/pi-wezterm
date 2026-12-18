@@ -3,6 +3,15 @@
 local w = require 'wezterm'
 local M = {rules=w.default_hyperlink_rules()}
 local location = [[(?::[0-9]+(?::[0-9]+)?|#L[0-9]+(?:C[0-9]+|-L?[0-9]+)?|\([0-9]+(?:,\s*[0-9]+)?\))]]
+M.windows=w.default_hyperlink_rules()
+local function windows_rule(path)
+  table.insert(M.windows,{
+    regex=[=[(?:^|[\s(\[<{"'=│┃])(]=]..path..location..[[?)(?![\w/\\])]],
+    format='piw-local:$1',highlight=1,
+  })
+end
+windows_rule([=[["'](?:[A-Za-z]:[\\/])?[^"'<>:\r\n|]+\.[\w+-]+]=]..location..[=[?["']]=])
+windows_rule([=[(?:[A-Za-z]:[\\/])?(?:[\w@.+$~%-]+[\\/])*[\w@.+$~%-]+\.[\w+-]+]=])
 local function rule(path)
   table.insert(M.rules,{
     regex=[=[(?:^|[\s(\[<{"'`=│┃])(]=]..path..location..[[?)(?![\w/])]],
@@ -29,6 +38,21 @@ local function split_location(s)
     if path then return unquote(path),line,col or '1' end
   end
   return s
+end
+
+function M.local_target(uri,dir)
+  local path=uri:match('^piw%-local:(.*)$')
+  if not path then
+    path=uri:match('^file:///([a-zA-Z]:/.*)$') or uri:match('^file://localhost/([a-zA-Z]:/.*)$')
+    if not path then return end
+    path=path:gsub('%%(%x%x)',function(pair) return string.char(tonumber(pair,16)) end)
+  end
+  local file,line,col=split_location(unquote(path))
+  if line and (#line>9 or #col>9 or tonumber(line)<1 or tonumber(col)<1) then return end
+  if file=='' or file:find('[%c"<>|*?]') or file:match('^[/\\]') then return end
+  if not file:match('^%a:[/\\]') then file=dir..'\\'..file end
+  if file:sub(3):find(':',1,true) or #file>4096 then return end
+  return file,line and (tonumber(line)..':'..tonumber(col)) or nil
 end
 
 -- Pi may emit an explicit OSC 8 hyperlink for a Markdown destination.

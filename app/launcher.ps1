@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [Parameter(Position=0)][ValidateSet('open','fresh','quick','pick','setup','login','key','brave','purge','welcome','mcp','agents','skills','skills-status','attach','host','shell','code','update','upgrade','doctor','startup','nostartup','list','help','version','sessions','activity','stop','relocate','archive','unarchive','github','backup','restore','rollback')]
+    [Parameter(Position=0)][ValidateSet('open','fresh','quick','pick','setup','login','key','brave','purge','welcome','mcp','agents','skills','skills-status','attach','host','shell','code','update','upgrade','doctor','startup','nostartup','list','help','version','sessions','activity','stop','relocate','archive','unarchive','github','backup','restore','rollback','resume','preferences','explorer','enable-pi')]
     [string]$Command = 'open',
     [Parameter(Position=1)][ValidatePattern('\A[a-z][a-z0-9-]{0,35}\z')][string]$Name = '',
     [Parameter(Position=2)][ValidatePattern('\A[a-z][a-z0-9-]{0,35}\z')][string]$Project,
@@ -12,6 +12,17 @@ param(
     [ValidatePattern('\A(?:[a-fA-F0-9]{2}){1,4096}\z')][string]$EditorFileHex,
     [ValidatePattern('\A[1-9][0-9]{0,8}:[1-9][0-9]{0,8}\z')][string]$EditorPosition,
     [string]$BackupFile,
+    [switch]$HostOnly,
+    [string]$HostPath,
+    [ValidateSet('picker','windows','host','all')][string]$Start,
+    [ValidateSet('on','off')][string]$Recent,
+    [ValidateSet('default','on','off')][string]$Prompt,
+    [ValidateRange(8,48)][int]$FontSize,
+    [ValidateRange(50,100)][int]$Opacity,
+    [ValidateRange(0,40)][int]$Padding,
+    [ValidatePattern('^[bfgljkyu]$')][string]$TabsKey,
+    [ValidatePattern('^[bfgljkyu]$')][string]$FoldersKey,
+    [ValidatePattern('^[bfgljkyu]$')][string]$LayoutsKey,
     [switch]$UseShared,
     [switch]$PrivateKey,
     [switch]$NoOpen,
@@ -24,6 +35,18 @@ param(
 . "$PSScriptRoot\windows.ps1"
 . "$PSScriptRoot\radius.ps1"
 . "$PSScriptRoot\quick.ps1"
+. "$PSScriptRoot\preferences.ps1"
+if ($HostOnly -and $Command -ne 'doctor') { throw 'Use piw doctor -HostOnly.' }
+if ($Command -in 'resume','host','preferences','enable-pi' -and $Name) { throw "Use piw $Command without a project name." }
+if ($PSBoundParameters.ContainsKey('HostPath')) {
+    if ($Command -ne 'host' -or $HostPath -notmatch '^[a-z]:[\\/]' -or ![IO.Directory]::Exists($HostPath)) {
+        throw 'Use piw host -HostPath with an existing absolute Windows drive path.'
+    }
+    $HostPath = [IO.Path]::GetFullPath($HostPath)
+}
+if ($Command -ne 'preferences' -and ($PSBoundParameters.Keys -match '^(Start|Recent|Prompt|FontSize|Opacity|Padding|TabsKey|FoldersKey|LayoutsKey)$')) {
+    throw 'Use piw preferences with these options.'
+}
 if ($PiSession -eq 'review' -and $Command -ne 'attach') { throw 'Review requires attach.' }
 if ($EditorBox -and ($Command -ne 'code' -or !$Name)) { throw 'An editor target requires a named project.' }
 if ($EditorDirHex -and !$EditorBox) { throw 'An editor directory requires a sandbox target.' }
@@ -66,7 +89,10 @@ if ((!$Name -and $Command -in 'shell','code','agents','skills','skills-status','
     if ($available.Count -ne 1) { throw "Specify a project for piw $Command. Run piw list." }
     $Name = $available[0].BaseName.Substring(4)
 }
-$Sbx = Find-SandboxCli
+if ($Command -eq 'preferences') { Set-PiwPreferences $PSBoundParameters; return }
+if ($Command -eq 'explorer') { Set-PiwExplorer $Name; return }
+if ($Command -eq 'enable-pi') { & "$Root\install.ps1"; return }
+$Sbx = if (!$TerminalInstall -and !$HostOnly -and $Command -notin 'host','resume','quick','help','welcome') { Find-SandboxCli }
 $Record = Join-Path $Profiles "piw-$Name.box"
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) "Pi WezTerm - $Name.lnk"
 
@@ -107,9 +133,10 @@ function Get-PiwShell {
     return Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
-function Start-PiwWindow([switch]$HostShell) {
+function Start-PiwWindow([string]$Launch) {
     $class = 'PiWezTerm-tabs'
-    $action = if ($AtLogon) { 'restore' } elseif ($HostShell) { 'host' } elseif ($Name) { 'project' } else { 'picker' }
+    $action = if ($AtLogon) { 'restore' } elseif ($Name) { 'project' } elseif ($Launch) { $Launch } else { 'picker' }
+    $localDir = if ($HostPath) { $HostPath } elseif ($PWD.ProviderPath -match '^[a-z]:[\\/]') { $PWD.ProviderPath } else { $HOME }
     $lock = [Threading.Mutex]::new($false, 'Local\PiWezTerm-Window')
     $held = $false
     try {
@@ -120,7 +147,10 @@ function Start-PiwWindow([switch]$HostShell) {
         if (Show-PiwWindow -Class $class) {
             if (!$AtLogon) {
                 $request = @{ action=$action; profile=$Name; fresh=[bool]$Fresh; time=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
-                if ($HostShell) { $request.dir = $PWD.ProviderPath }
+                if ($action -eq 'host') {
+                    $request.dir = $localDir
+                    if ($env:PIW_PROMPT -in 'off','on') { $request.prompt = $env:PIW_PROMPT }
+                }
                 Write-PiwFile "$inbox\$([guid]::NewGuid().ToString('N')).json" ($request | ConvertTo-Json -Compress)
             }
             return
@@ -136,7 +166,7 @@ function Start-PiwWindow([switch]$HostShell) {
             @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter 'Pi WezTerm - *.lnk' -File |
                 ForEach-Object { if ($_.BaseName -cmatch '\APi WezTerm - ([a-z][a-z0-9-]{0,35})\z') { $Matches[1] } }) -join ','
         } else { '' }
-        $env:PIW_HOST_DIR = if ($HostShell) { $PWD.ProviderPath } else { $HOME }
+        $env:PIW_HOST_DIR = if ($action -in 'host','windows') { $localDir } else { $HOME }
         $env:PIW_GUEST_DIR = $null
         $env:PIW_PROJECT_SETUP = $null
         $env:PIW_PWSH = (Get-PiwShell).pwsh
@@ -360,6 +390,16 @@ if ($Command -eq 'purge') {
 if ($Command -eq 'brave') { Save-PiwBraveKey; return }
 if ($Command -eq 'help') {
     Write-Output @'
+piw                           Use the preferred start action
+piw host [-HostPath PATH]     Open PowerShell here or in a Windows drive folder
+piw resume                    Resume Windows tabs only
+piw doctor -HostOnly          Check the terminal without Docker
+piw enable-pi                 Add Pi support to a terminal-only install
+piw explorer enable|disable   Add or remove Open in Pi WezTerm
+piw preferences               Show persistent settings
+piw preferences -Start picker|windows|host|all   Set the startup action
+piw preferences -Recent on|off -Prompt default|on|off -FontSize 19 -Opacity 95 -Padding 6
+piw preferences -TabsKey b -FoldersKey f -LayoutsKey l   Ctrl+Alt letters (b,f,g,j,k,l,u,y)
 piw login                     Sign in to Docker
 piw setup [name]              Choose a project, or create NAME with shared keys
 piw setup NAME -PrivateKey    Use a separate key when creating a project
@@ -385,7 +425,6 @@ piw github connect [name]     Link this sandbox to the active Windows GitHub acc
 piw github disconnect [name]  Remove this sandbox's GitHub binding
 piw purge NAME [-Preview]     Show what will be removed. Omit -Preview to confirm
 piw brave                     Test and save a shared Brave Search key
-piw host                      Open a Windows PowerShell 7 tab
 piw shell [name]              Root shell in the guest workspace
 piw key                       Save or rotate the shared Radius key for Pi projects
 piw key NAME                  Give just this project a private Radius key
@@ -431,17 +470,37 @@ if ($Command -eq 'pick') {
     & $PSCommandPath setup $picked
     return
 }
-if ($Command -eq 'upgrade') { & "$Root\install.ps1" -Upgrade; return }
+if ($Command -eq 'upgrade') { & "$Root\install.ps1" -Upgrade -TerminalOnly:$TerminalInstall; return }
+if ($Command -eq 'resume') { Start-PiwWindow 'windows'; return }
+if ($Command -eq 'host') { Start-PiwWindow 'host'; return }
 if ($Command -eq 'quick') {
     if (Show-PiwWindow -Class 'PiWezTerm-tabs' -Toggle) { return }
-    $Command = 'open'
+}
+if ($Command -eq 'quick' -or !$PSBoundParameters.ContainsKey('Command')) {
+    $destination = (Get-PiwPreferences).Start
+    if ($destination -notin 'host','windows','all','picker') { $destination = 'picker' }
+    Start-PiwWindow $destination
+    return
 }
 if (!$Name -and $Command -in 'open','setup') {
     if ($PrivateKey) { throw 'Use piw setup NAME -PrivateKey.' }
     Start-PiwWindow
     return
 }
-if ($Command -eq 'host') { Start-PiwWindow -HostShell; return }
+if ($Command -eq 'doctor') {
+    Get-PiwVersion
+    $terminal = Get-PiwTerminal
+    Get-PiwToolVersion $terminal
+    if (!(Test-PiwBindings $terminal "$PSScriptRoot\wezterm.lua" -HostOnly:($TerminalInstall -or $HostOnly))) { throw 'WezTerm shortcut checks failed. Rerun the installer.' }
+    $shell = Get-PiwShell
+    foreach ($tool in $shell.pwsh,$shell.git,$shell.starship.exe,$shell.zoxide.exe,$shell.fzf.exe) { Get-PiwToolVersion $tool }
+    if ($HostOnly -or ($TerminalInstall -and !$Name)) {
+        if ($Name) { throw 'Use piw doctor -HostOnly without a project name.' }
+        Write-Output 'Windows terminal ready. No sandbox checks requested.'
+        return
+    }
+}
+if ($TerminalInstall) { throw 'Terminal-only installation. Run piw enable-pi to add sandbox support.' }
 if ($Command -eq 'github' -and $GitHubAction -eq 'login') {
     . "$PSScriptRoot\github.ps1"
     Connect-PiwGitHubAccount
@@ -458,13 +517,6 @@ if ($Command -eq 'key') {
     return
 }
 if ($Command -eq 'doctor') {
-    Get-PiwVersion
-    $terminal = Get-PiwTerminal
-    & $terminal --version
-    $shell = Get-PiwShell
-    & $shell.pwsh --version
-    & $shell.git --version
-    foreach ($tool in 'starship','zoxide','fzf') { Get-PiwToolVersion $shell.$tool.exe }
     Invoke-LocalSandbox version
     $ready = Test-PiwHypervisor
     if (!$ready) { Write-Warning 'Windows Hypervisor Platform is disabled. Run install.ps1 -Plan for instructions.' }

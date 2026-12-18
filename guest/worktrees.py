@@ -218,6 +218,24 @@ def summary_mode(number, task, tasks):
     return "checkout" if info and info[0] == WORK else mode
 
 
+def checkout_status(folder):
+    """Read only on demand. A stale or inaccessible tree must not hide its siblings."""
+    try:
+        path = checked_path(folder)
+        if not any(os.path.lexists(parent / ".git") for parent in (path, *path.parents)):
+            return {"branch": "", "changes": "no Git"}
+        lines = git(path, "--no-optional-locks", "status", "--porcelain=v2", "--branch",
+                    "--no-ahead-behind", "--untracked-files=normal").splitlines()
+        head = next(line[14:] for line in lines if line.startswith("# branch.head "))
+        if head == "(detached)":
+            oid = next(line[13:] for line in lines if line.startswith("# branch.oid "))
+            head = "detached " + oid[:8]
+        dirty = any(not line.startswith("# ") for line in lines)
+        return {"branch": head, "changes": "dirty" if dirty else "clean"}
+    except (ValueError, OSError, subprocess.SubprocessError, StopIteration):
+        return {"branch": "", "changes": "unavailable"}
+
+
 def main(action, number, *args):
     with LOCK.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -225,12 +243,14 @@ def main(action, number, *args):
             mode, encoded = args
             result = prepare(number, mode, base64.b64decode(encoded, validate=True).decode("utf-8"))
             return {k: result[k] for k in ("dir", "mode", "dirty") if k in result}
-        if action == "summary":
-            from coordination import pending
-            tasks = dict(sessions())
-            return {n: {"mode": summary_mode(n, t, tasks), "claims": t.get("claims", []),
-                        "unfinished": len(pending(history(n)))} for n, t in tasks.items()}
-        return claim(number, action, *args)
+        if action != "summary":
+            return claim(number, action, *args)
+        tasks = dict(sessions())
+    # Release the coordination lock before scanning potentially large repositories.
+    from coordination import pending
+    status = {folder: checkout_status(folder) for folder in {t["dir"] for t in tasks.values()}}
+    return {n: {"mode": summary_mode(n, t, tasks), "claims": t.get("claims", []),
+                "unfinished": len(pending(history(n))), **status[t["dir"]]} for n, t in tasks.items()}
 
 
 if __name__ == "__main__":

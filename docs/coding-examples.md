@@ -2,7 +2,7 @@
 
 [README](../README.md) · [First failing test](../README.md#fix-a-failing-test) · [Parallel changes](#make-two-changes-in-parallel) · [Two reviewers](#ask-for-two-independent-reviews) · [25 skill prompts](#coding-prompts-for-all-25-skills)
 
-Run `piw` commands in **Windows PowerShell**. Run Git, compilers and tests in **sandbox Bash**. Send requests to **Pi**. From a Pi tab, **Ctrl+Alt+→** opens Bash alongside the conversation and **Ctrl+Alt+H** opens PowerShell in another tab.
+For the sandbox exercises, run `piw` commands in **Windows PowerShell**. Run Git, compilers and tests in **sandbox Bash**. Send requests to **Pi**. From a Pi tab, **Ctrl+Alt+→** opens Bash alongside the conversation and **Ctrl+Alt+H** opens PowerShell in another tab. To work entirely on Windows, try the [local two-pane review](windows-terminal.md#try-a-two-pane-code-review-in-a-windows-repository).
 
 ## Start with a repository
 
@@ -87,7 +87,7 @@ first. Use the existing mocks. Run node --test tests/editor.test.mjs.
 Leave the patch uncommitted.
 ```
 
-**Check the isolation.** Run `piw sessions harness` in PowerShell. Open a Bash split from each writer and run these commands in each split.
+**Check the isolation.** Run `piw sessions harness` in PowerShell. Look for `Branch` and `Changes` on both writers. Each should show a separate branch and `dirty` until the new tests are committed. The launcher reads Git on demand, so rerun the command to refresh it. Open a Bash split from each writer and run these commands in each split.
 
 ```bash
 git rev-parse --show-toplevel

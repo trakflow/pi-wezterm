@@ -1,8 +1,8 @@
 local wezterm = require 'wezterm'
 local act, G = wezterm.action, wezterm.GLOBAL
-return function(config, layout, command, windows_ps)
+return function(config, layout, command, windows_ps, nav)
   local projects
-  local function spawn(window, pane, kind, direction, session, profile, dir)
+  local function spawn(window, pane, kind, direction, session, profile, dir, prompt)
     local vars = layout.vars(pane)
     if not profile and vars.PIW_KIND == 'picker' and kind ~= 'host' then
       window:perform_action(projects,pane)
@@ -13,7 +13,7 @@ return function(config, layout, command, windows_ps)
       kind = 'host'
     end
     kind = kind or (vars.PIW_KIND == 'shell' and 'shell' or 'attach')
-    local leaf = {kind=kind, dir=dir or (not profile and vars.PIW_DIR or nil), session=session or 'new'}
+    local leaf = {kind=kind, dir=dir or (not profile and vars.PIW_DIR or nil), session=session or 'new', prompt=prompt}
     if kind ~= 'host' then leaf.profile = profile or vars.PIW_PROFILE end
     local spec = command(leaf)
     if direction then
@@ -101,7 +101,7 @@ return function(config, layout, command, windows_ps)
   end)
 
   local sessions, remember
-  projects, sessions, remember = dofile(wezterm.config_dir..'/pickers.lua')(layout,spawn)
+  projects, sessions, remember = dofile(wezterm.config_dir..'/pickers.lua')(layout,spawn,nav)
   local links = dofile(wezterm.config_dir..'/file-links.lua')
   local function hex_path(path)
     return (path:gsub('.',function(byte) return string.format('%02x',byte:byte()) end))
@@ -116,6 +116,26 @@ return function(config, layout, command, windows_ps)
   end
   local function open_editor(window,pane,uri)
     local v = layout.vars(pane)
+    if v.PIW_KIND=='host' then
+      local dir=layout.valid_dir(v.PIW_DIR,'host')
+      if not dir then
+        window:toast_notification('Pi WezTerm','Use a Windows drive folder at the PowerShell prompt.',nil,4000)
+        return
+      end
+      local target,position=dir,nil
+      if uri then target,position=links.local_target(uri,dir) end
+      if not target then
+        window:toast_notification('Pi WezTerm','Invalid Windows file link.',nil,3000)
+        return
+      end
+      local args={windows_ps,'-NoLogo','-NoProfile','-NonInteractive','-WindowStyle','Hidden',
+        '-ExecutionPolicy','Bypass','-File',wezterm.config_dir..'/local-editor.ps1','-TargetHex',hex_path(target)}
+      if uri then table.insert(args,'-FileTarget') end
+      if position then table.insert(args,'-Position'); table.insert(args,position) end
+      pcall(wait_for_release,window)
+      wezterm.background_child_process(args)
+      return
+    end
     if v.PIW_KIND ~= 'attach' and v.PIW_KIND ~= 'shell' then
       window:toast_notification('Pi WezTerm','Focus a Pi or sandbox shell pane first. Ctrl+Shift+O opens projects.',nil,4000)
       return
@@ -157,9 +177,14 @@ return function(config, layout, command, windows_ps)
   end
   local edit_project = wezterm.action_callback(function(window,pane) open_editor(window,pane) end)
   wezterm.on('open-uri',function(window,pane,uri)
+    local kind=layout.vars(pane).PIW_KIND
+    if uri:match('^piw%-local:') or (kind=='host' and uri:match('^file://')) then
+      if kind=='host' then open_editor(window,pane,uri) end
+      return false
+    end
     local custom=uri:sub(1,9)=='piw-file:'
     if not links.is_file(uri) then return end
-    if layout.vars(pane).PIW_KIND~='attach' then
+    if kind~='attach' then
       if custom then return false end
       return
     end
@@ -190,6 +215,7 @@ return function(config, layout, command, windows_ps)
     {key='(', mods='CTRL|SHIFT', action=act.ActivateTab(8)},
     {key='(', mods='CTRL', action=act.ActivateTab(8)},
     {key='t', mods='CTRL|SHIFT', action=new_tab},
+    {key='n', mods='CTRL|SHIFT', action=open('host')},
     {key='t', mods='SUPER', action=new_tab},
     {key='RightArrow', mods='CTRL|ALT', action=right},
     {key='DownArrow', mods='CTRL|ALT', action=bottom},
@@ -215,18 +241,23 @@ return function(config, layout, command, windows_ps)
     {key='p', mods='CTRL|SHIFT', action=act.DisableDefaultAssignment},
   }
   table.insert(config.keys,{key='h',mods='CTRL|ALT',action=open('host')})
+  table.insert(config.keys,{key='e',mods='CTRL|ALT',action=edit_project})
   table.insert(config.keys,{key='w',mods='CTRL|SHIFT',action=act.CloseCurrentTab{confirm=true}})
   table.insert(config.keys,{key='Tab',mods='CTRL',action=act.ActivateTabRelative(1)})
   table.insert(config.keys,{key='Tab',mods='CTRL|SHIFT',action=act.ActivateTabRelative(-1)})
-  if os.getenv('PIW_MODE') ~= 'host' then
+  nav.install(config,layout,spawn)
+  if not nav.terminal and os.getenv('PIW_MODE') ~= 'host' then
     table.insert(config.keys,{key='s',mods='CTRL|SHIFT',action=shell})
     table.insert(config.keys,{key='p',mods='CTRL|ALT',action=sessions})
     table.insert(config.keys,{key='n',mods='CTRL|ALT',action=pi})
-    table.insert(config.keys,{key='e',mods='CTRL|ALT',action=edit_project})
   end
   wezterm.on('augment-command-palette',function()
     local items = {
-      {brief='Choose or create a Pi project',action=projects},
+      {brief='Choose a project or Windows folder',action=projects},
+      {brief='Open current directory in VS Code',action=edit_project},
+      {brief='Switch open tab',action=nav.tabs},
+      {brief='Resume Windows tabs',action=nav.windows},
+      {brief='Save or open a named layout',action=nav.layouts},
       {brief='Rename tab or clear its name',action=rename},
       {brief='New tab in this directory',action=new_tab},
       {brief='Split shell to the right',action=right},
@@ -234,11 +265,11 @@ return function(config, layout, command, windows_ps)
       {brief='Copy last command output',action=copy_output},
     }
     table.insert(items,{brief='New Windows PowerShell tab',action=open('host')})
-    if os.getenv('PIW_MODE') ~= 'host' then
+    if nav.recent_enabled then table.insert(items,{brief='Recent Windows folders',action=nav.recent}) end
+    if not nav.terminal and os.getenv('PIW_MODE') ~= 'host' then
       table.insert(items,{brief='Open sandbox shell',action=shell})
       table.insert(items,{brief='New independent Pi session',action=pi})
       table.insert(items,{brief='Switch or resume a Pi session',action=sessions})
-      table.insert(items,{brief='Open current sandbox directory in VS Code',action=edit_project})
     end
     return items
   end)
@@ -290,11 +321,11 @@ return function(config, layout, command, windows_ps)
   function layout.sync_mouse(window,kind)
     local id = 'piw_mouse_'..window:mux_window():window_id()
     -- Reapply the window override when a reload changes the path rules.
-    local active = kind == 'attach' and mouse_version or false
+    local active = kind == 'attach' and mouse_version or kind=='host' and 'windows-links-v1' or false
     if (G[id] or false) == active then return end
     local overrides = window:get_config_overrides() or {}
-    overrides.mouse_bindings = active and pi_mouse or nil
-    overrides.hyperlink_rules = active and links.rules or nil
+    overrides.mouse_bindings = kind=='attach' and pi_mouse or nil
+    overrides.hyperlink_rules = kind=='attach' and links.rules or kind=='host' and links.windows or nil
     G[id] = active
     window:set_config_overrides(overrides)
   end

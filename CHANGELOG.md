@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.13 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.13/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- [Use PowerShell on Windows](docs/windows-terminal.md) with **Install-Terminal.cmd**. Check the host with `piw doctor -HostOnly` and add Pi later with `piw enable-pi`.
+- `piw resume` brings back the saved Windows tabs independently. Opening a fresh tab and splitting it preserves the previous group. Save reusable layouts with **Ctrl+Alt+L**.
+- Find open tabs with **Ctrl+Alt+B** and recent Windows folders with **Ctrl+Alt+F**. Configure startup, appearance and shortcuts with `piw preferences`. Explorer integration is opt-in.
+- Open local folders and file positions in VS Code from PowerShell. Pi and Bash retain their sandbox editor connection.
+- `piw sessions` shows each checkout’s branch and current Git changes alongside its mode and claims.
+- The [quick start](README.md#quick-start) and [coding examples](docs/coding-examples.md) show where commands run, which panes can edit files and how to check independent reviews.
+
 ## v0.1.12 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.12/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

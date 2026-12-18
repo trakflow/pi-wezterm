@@ -13,7 +13,8 @@ local function test(launch, initial, expected)
   local piA={kind='attach',profile='demo',box=id1,dir='/work',session='2'}
   local piB={kind='attach',profile='other',box=id2,dir='/work',session='3'}
   local host={kind='host',dir='C:/tmp'}
-  local tabs=({shell={shell},both={piA,piB,host},windows={host}})[initial]
+  local tabs=({shell={shell},both={piA,piB,host},windows={host},
+    prior={{kind='host',dir='C:/first',name='Build'},piA,{kind='host',dir='C:/second',name='Tests'}}})[initial]
   if tabs then files['workspace.json']=w.json_encode({id='workspace',version=2,active=1,tabs=tabs}) end
   local function tail(s) return s:match('[^/]+$') end
   local fake=setmetatable({
@@ -43,7 +44,8 @@ local function test(launch, initial, expected)
     local id=#opened+1
     opened[id]=spec.kind..'-'..(spec.profile or 'none')
     local p={pane_id=function()return id end,activate=function()end,get_user_vars=function()return {PIW_KIND=spec.kind,PIW_DIR=spec.dir,PIW_SESSION=spec.session}end}
-    local t={panes=function()return {p}end,activate=function()end,get_title=function()return ''end,
+    local t={panes=function()return {p}end,activate=function()end,get_title=function(self)return self.name or ''end,
+       set_title=function(self,n)self.name=n end,
        panes_with_info=function()return {{pane=p,left=0,top=0,width=80,height=24,is_active=true}} end}
     ts[id]=t
     return t,p,win
@@ -57,7 +59,34 @@ local function test(launch, initial, expected)
     return #w.json_parse(files['workspace.json']).tabs
   end
 
-  if initial=='shell' then
+  if launch=='all' then
+    assert(save()==3 and not layout.has_windows())
+    table.remove(ts,3)
+    save()
+    fake.GLOBAL.piw_changed=os.time()-3
+    assert(save()==2 and layout.restore_windows(win),'last Windows tab lost while Pi stayed open')
+    assert(not layout.restore_windows(win),'duplicated the recovered tab')
+  elseif initial=='prior' then
+    save()
+    ts[1]:set_title('Fresh')
+    save()
+    ts[1]:set_title('Today')
+    save()
+    assert(layout.restore_windows(win),'previous Windows layout missing')
+    assert(#opened==3 and ts[2].name=='Build' and ts[3].name=='Tests')
+    assert(ts[3]:panes()[1]:get_user_vars().PIW_DIR=='C:/second')
+    assert(not layout.restore_windows(win),'duplicated the old tabs')
+    save()
+    assert(not layout.save_named(win,'../escape'))
+    assert(layout.save_named(win,'Morning'))
+    assert(not layout.save_named(win,'morning'),'silently replaced a layout')
+    assert(not files['named-morning.json']:find('piw-demo'),'included a deferred project')
+    assert(layout.open_named(win,'morning'))
+    assert(ts[4].name=='Today' and ts[6].name=='Tests')
+    assert(not layout.open_named(win,'morning'),'duplicated an opened layout')
+    assert(layout.forget_named('morning') and not files['named-morning.json'])
+    assert(not layout.forget_named('../workspace') and files['workspace.json'])
+  elseif initial=='shell' then
     local selector
     win.perform_action=function(_,a)selector=a end
     local picker=assert(loadfile(root..'/pickers.lua','t',env))()(layout,function(_,_,kind) add{kind=kind,profile='demo',dir='/work'} end)
@@ -69,6 +98,12 @@ local function test(launch, initial, expected)
     assert(save()==3,'partial launch lost unrelated tabs')
     assert(layout.restore(win,'other'),'project no longer recoverable')
     assert(ts[#ts]:panes()[1]:get_user_vars().PIW_SESSION=='3')
+    assert(layout.save_named(win,'pair'))
+    assert(not layout.open_named(win,'pair'),'took over an attached Pi session')
+    files['named-gone.json']=w.json_encode({id='workspace',version=2,active=1,tabs={host,piA}})
+    files['piw-demo.box']='piw-demo-aaaaaaaaaaaa'
+    assert(not layout.open_named(win,'gone'),'reopened a replaced sandbox')
+    assert(layout.save_named(win,'pair',true)==(launch=='host'),'unexpected replacement result')
   end
   assert(table.concat(opened,',')==expected,launch..' '..initial..': '..table.concat(opened,','))
 end
@@ -77,3 +112,5 @@ test('restore','none','attach-demo,attach-other')
 test('project','shell','shell-demo,attach-demo')
 test('project','both','attach-demo,attach-other')
 test('host','both','host-none,attach-other')
+test('host','prior','host-none,host-none,host-none,host-none,host-none,host-none')
+test('all','both','attach-demo,attach-other,host-none,host-none')

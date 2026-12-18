@@ -141,8 +141,9 @@ M.valid = valid
 local function read(filename,expected)
   local f = io.open(filename, 'rb')
   if not f then return end
-  local data = f:read(1024 * 1024)
+  local data = f:read(1024 * 1024+1)
   f:close()
+  if not data or #data>1024*1024 then return end
   local ok, result = pcall(w.json_parse, data or '')
   if ok and valid(result,expected) then return result end
 end
@@ -159,6 +160,7 @@ end
 
 local function available(n)
   if n.direction then return available(n.first) and available(n.second) end
+  if M.terminal_only then return n.kind=='host' end
   if n.kind == 'attach' and n.session then
     local marker=io.open(profiles..'piw-'..n.profile..'.box.sessions/'..n.session..'.archived','rb')
     if marker then marker:close(); return false end
@@ -169,6 +171,7 @@ end
 local function project_path(name) return layouts..'sandbox-'..name..'.json' end
 
 local function snapshot(target, text)
+  assert(#text<=1024*1024,'Layout is too large')
   local tmp, prev = target .. '.tmp', target .. '.previous'
   local file = assert(io.open(tmp,'wb'))
   local written = file:write(text)
@@ -183,6 +186,31 @@ local function snapshot(target, text)
   assert(os.rename(tmp,target))
 end
 
+-- Keep the previous Windows group separate from a fresh "open here" tab.
+-- A split or directory change in the new tab must not rotate the old group away.
+local held = layouts..'windows-resume.json'
+local latest = layouts..'windows-last.json'
+local function windows_only(state)
+  local result={version=2,id='workspace',tabs={},active=1}
+  if state then
+    for i,node in ipairs(state.tabs) do
+      if first(node).kind=='host' then
+        table.insert(result.tabs,node)
+        if i==state.active then result.active=#result.tabs end
+      end
+    end
+  end
+  if #result.tabs>0 then return result end
+end
+
+local function saved_windows()
+  if not mixed or G.piw_windows_open then return end
+  return windows_only(read(held)) or windows_only(read(path) or read(path..'.previous'))
+      or windows_only(read(latest) or read(latest..'.previous'))
+end
+
+function M.has_windows() return saved_windows()~=nil end
+
 -- Keep a project recoverable after the user closes its last tab. A narrow
 -- launch (host or one named project) must not discard the rest of the window.
 local function save_projects(state)
@@ -194,8 +222,19 @@ local function save_projects(state)
     table.insert(group.tabs,node)
     if i == state.active then group.active = #group.tabs end
   end
+  -- The last Windows tab can close while a sandbox keeps the mux alive.
+  if not groups['@host'] then G.piw_windows_open=false end
   for name,group in pairs(groups) do
-    if name ~= '@host' then
+    if name == '@host' then
+      if G.piw_keep_windows and not G.piw_windows_open then
+        if not windows_only(read(held)) then snapshot(held,G.piw_keep_windows) end
+        G.piw_keep_windows=false
+      elseif not windows_only(read(held)) then
+        G.piw_windows_open=true
+      end
+      local text=w.json_encode(group)
+      if G.piw_host_saved~=text then snapshot(latest,text); G.piw_host_saved=text end
+    else
       local text = w.json_encode(group)
       if G['piw_saved_'..name] ~= text then
         snapshot(project_path(name),text)
@@ -228,8 +267,10 @@ local function save(window)
     for _, p in ipairs(panes) do
       local v = M.vars(p.pane)
       -- Do not overwrite a known-good layout while children are still starting.
-      if not v.PIW_KIND or not M.valid_dir(v.PIW_DIR,v.PIW_KIND) then return end
-      local leaf = {kind=v.PIW_KIND, dir=v.PIW_DIR, focused=p.is_active}
+      local dir=v.PIW_DIR
+      if v.PIW_KIND=='host' and dir=='' then dir=w.home_dir end
+      if not v.PIW_KIND or not M.valid_dir(dir,v.PIW_KIND) then return end
+      local leaf = {kind=v.PIW_KIND, dir=dir, focused=p.is_active}
       if mixed and leaf.kind ~= 'host' then
         leaf.profile, leaf.box = v.PIW_PROFILE, v.PIW_BOX or box(v.PIW_PROFILE)
         if not leaf.box or leaf.box ~= box(leaf.profile) then return end
@@ -257,11 +298,46 @@ local function save(window)
   end
   G.piw_count, G.piw_smaller = count, 0
   local text = w.json_encode(state)
-  if text == G.piw_saved then return end
+  if text == G.piw_saved then return text end
   if mixed then save_projects(state) end
   assert(valid(state),'Too many tabs to save this workspace')
   snapshot(path,w.json_encode(state))
   G.piw_saved = text
+  return text
+end
+
+local function named(label)
+  local key=type(label)=='string' and label:lower()
+  if M.project(key) then return layouts..'named-'..key..'.json',key end
+end
+
+function M.names()
+  local names={}
+  local ok,paths=pcall(w.read_dir,layouts)
+  for _,file in ipairs(ok and paths or {}) do
+    local name=file:match('[/\\]named%-([a-z][a-z0-9%-]*)%.json$')
+    if M.project(name) then table.insert(names,name) end
+  end
+  table.sort(names)
+  return names
+end
+function M.forget_named(label)
+  local file,key=named(label)
+  if not file then return false end
+  os.remove(file..'.previous')
+  G['piw_named_'..key]=false
+  return os.remove(file)
+end
+
+function M.save_named(window,label,replace)
+  local file,key=named(label)
+  if not mixed or not file then return false,'Use 1–36 letters, digits or hyphens, starting with a letter.' end
+  if not replace and read(file) then return false,'exists' end
+  local ok,text=pcall(save,window)
+  if not ok or not text then return false,'Wait for each prompt before saving this window.' end
+  if not pcall(snapshot,file,text) then return false,'Could not write the layout.' end
+  G['piw_named_'..key]=false
+  return true,'Saved layout '..key
 end
 
 function M.save(window)
@@ -326,7 +402,7 @@ local function state_for(name,logon)
     end
   end
   local function recover(p)
-    if seen[p] then return end
+    if seen[p] or M.terminal_only then return end
     local identity=box(p)
     if not identity then return end
     local file=project_path(p)
@@ -348,8 +424,7 @@ local function state_for(name,logon)
 end
 function M.has_saved() return state_for() ~= nil end
 function M.install(command)
-  function M.restore(win,name,logon)
-    local state = state_for(name,logon)
+  local function apply(state,win)
     if not state then return false end
     G.piw_restoring = true
     local ok, err = pcall(restore,state,command,win)
@@ -360,14 +435,79 @@ function M.install(command)
     end
     return ok
   end
+  function M.restore(win,name,logon)
+    local state=state_for(name,logon)
+    if not apply(state,win) then return false end
+    if mixed and windows_only(state) then
+      G.piw_keep_windows=false
+      G.piw_windows_open=not windows_only(read(held))
+    end
+    return true
+  end
+  function M.restore_windows(win)
+    if not apply(saved_windows(),win) then return false end
+    G.piw_windows_open=true
+    G.piw_keep_windows=false
+    os.remove(held)
+    return true
+  end
+  function M.open_named(win,label)
+    local file,key=named(label)
+    if not mixed or not file then return false,'Invalid layout name.' end
+    local state=read(file) or read(file..'.previous')
+    if not state then return false,'Layout unavailable.' end
+    local attached,live={},{}
+    local function session_key(profile,number) return profile..':'..(number or '1') end
+    for _,tab in ipairs(win:tabs()) do
+      for _,pane in ipairs(tab:panes()) do
+        local v=M.vars(pane)
+        live[tostring(pane:pane_id())]=true
+        if v.PIW_PROFILE and v.PIW_KIND=='attach' then
+          attached[session_key(v.PIW_PROFILE,v.PIW_SESSION)]=true
+        end
+      end
+    end
+    for _,pid in ipairs(G['piw_named_'..key] or {}) do
+      if live[pid] then return false,'This layout is already open.' end
+    end
+    local function conflict(n)
+      if n.direction then return conflict(n.first) or conflict(n.second) end
+      if n.kind=='attach' then
+        local session=session_key(n.profile,n.session)
+        if attached[session] then return true end
+        attached[session]=true
+      end
+    end
+    for _,node in ipairs(state.tabs) do
+      if not available(node) then return false,'A saved sandbox or session is unavailable.' end
+      if conflict(node) then return false,'A Pi session in this layout is already open.' end
+    end
+    if #win:tabs()+#state.tabs>64 then return false,'Too many tabs to open this layout.' end
+    if not apply(state,win) then return false,'Incomplete restore.' end
+    local added={}
+    for _,tab in ipairs(win:tabs()) do
+      for _,pane in ipairs(tab:panes()) do
+        local pid=tostring(pane:pane_id())
+        if not live[pid] then table.insert(added,pid) end
+      end
+    end
+    G['piw_named_'..key]=added
+    return true
+  end
   w.on('gui-startup', function(cmd)
     if cmd and cmd.args and #cmd.args > 0 then return end
     local action = os.getenv('PIW_LAUNCH')
-    if mixed and action ~= 'restore' then
+    if mixed and action ~= 'restore' and action ~= 'all' then
       local previous = state_for()
       G.piw_deferred = previous and w.json_encode(previous.tabs) or false
+      local prior=saved_windows()
+      G.piw_keep_windows=prior and w.json_encode(prior) or false
+      if action=='windows' then
+        if M.restore_windows(nil) then return end
+        action='host'
+      end
     end
-    if os.getenv('PIW_FRESH') ~= '1' and (not mixed or action == 'restore' or action == 'project') then
+    if os.getenv('PIW_FRESH') ~= '1' and (not mixed or action == 'restore' or action == 'project' or action=='all') then
       if M.restore(nil,action == 'project' and profile or nil,action == 'restore') then return end
     end
     if not mixed then return end

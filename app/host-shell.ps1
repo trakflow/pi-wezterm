@@ -31,7 +31,7 @@ if (!(Get-Command z,zi -ErrorAction SilentlyContinue)) {
     Invoke-Expression (& $settings.zoxide.exe init powershell | Out-String)
 }
 $global:PiWezTermShellLoaded = $true
-Write-Host 'Windows host | PowerShell 7 | piw opens the sandbox' -ForegroundColor Cyan
+Write-Host 'Windows host | PowerShell 7 | Ctrl+Shift+O opens the picker' -ForegroundColor Cyan
 
 if ($env:WEZTERM_PANE -and $env:PIW_MODE -eq 'host') {
     Import-Module PSReadLine
@@ -61,6 +61,8 @@ if ($env:WEZTERM_PANE -and $env:PIW_MODE -eq 'host') {
         if ($PWD.Provider.Name -eq 'FileSystem' -and $PWD.ProviderPath -match '^[a-z]:[\\/]') {
             Write-PiwVar PIW_DIR $PWD.ProviderPath
             [Console]::Write("`e]7;$([uri]::new($PWD.ProviderPath).AbsoluteUri)`a")
+        } else {
+            Write-PiwVar PIW_DIR ''
         }
         [Console]::Write("`e]133;A`a")
         return $rendered

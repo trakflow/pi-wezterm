@@ -1,5 +1,14 @@
 # A Windows shortcut provides the global hotkey without a resident helper.
 function Install-PiwShortcut([string]$AppPath) {
+    $hostLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pi WezTerm PowerShell.lnk'
+    if (!(Test-Path -LiteralPath $hostLink)) {
+        $local = (New-Object -ComObject WScript.Shell).CreateShortcut($hostLink)
+        $local.TargetPath = $WindowsPowerShell
+        $local.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $AppPath + '\launcher.ps1" host'
+        $local.WorkingDirectory = $env:USERPROFILE
+        $local.Description = 'Open a Windows PowerShell 7 tab in Pi WezTerm'
+        $local.Save()
+    }
     $path = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pi WezTerm Quick.lnk'
     if (Test-Path -LiteralPath $path) { return } # Preserve a customized shortcut.
     $shell = New-Object -ComObject WScript.Shell

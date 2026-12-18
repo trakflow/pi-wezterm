@@ -1,35 +1,52 @@
 # Pi WezTerm for Windows
 
-**Write code with [Pi](https://pi.dev/), run tests in Bash and open the same files in VS Code.** [WezTerm](https://wezterm.org/) puts Pi, Bash and PowerShell in one Windows terminal. Each project gets its own local Linux sandbox.
+**Use PowerShell on Windows and run [Pi](https://pi.dev/) in a local Linux sandbox, side by side in [WezTerm](https://wezterm.org/).** Keep a Windows repository, a test runner and several Pi projects open in one window. Reopen the folders and conversations you need after a restart.
 
-[**Download for Windows**](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Quick start](#quick-start) · [Fix a failing test](#fix-a-failing-test) · [Model routing](#how-pi-picks-a-model) · [Code Mode](#code-mode) · [MCP tools](#connect-your-tools) · [Coding examples](docs/coding-examples.md) · [Daily Skills](#daily-skills) · [Keyboard shortcuts](#keyboard-shortcuts) · [Field guide](docs/guide.md) · [Release notes](CHANGELOG.md)
+[Quick start](#quick-start) · [Windows terminal](docs/windows-terminal.md) · [Coding examples](docs/coding-examples.md) · [Shortcuts](#keyboard-shortcuts) · [Recovery](#pick-up-where-you-left-off) · [Field guide](docs/guide.md) · [Changes](CHANGELOG.md)
 
 ## The mission
 
-Switch projects without losing your place. Keep each checkout, its toolchain and its Pi sessions together. After a reboot, reopen the saved conversation and pick up from the files on disk.
-
-| What you’re doing | Where to do it |
-| --- | --- |
-| Reproduce a failing CI job | Ask Pi to find the test command in the workflow. Press **Ctrl+Alt+→** to open Bash beside Pi and run it there |
-| Inspect a stack trace | **Ctrl+click** `src/parser.ts:42:7` in Pi to jump to the line and column in VS Code |
-| Get a second opinion on an uncommitted patch | **Ctrl+Alt+P** → **Review current files** |
-| Start an independent feature | **Ctrl+Alt+N** opens a writer in a separate worktree from the current Git commit |
-| Switch repositories | **Ctrl+Shift+O** opens the project picker. The first session can keep running |
+Move between projects without losing your place. Keep each Pi checkout, toolchain and conversation together, and give local Windows work the same keyboard controls and layout recovery.
 
 ## Quick start
 
-You’ll need **Windows 11 x64**, hardware virtualization, Windows Hypervisor Platform, WinGet, a Docker account with access to local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/install/) and a [Radius inference key](https://radius.earendil.com/o/-/api-keys). The sandbox supplies Node.js and Pi.
+On **Windows 11 x64**, with WinGet available, extract the entire distribution. Choose one installer. Both preserve personal WezTerm and PowerShell profiles.
 
-1. [Download the release ZIP](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip), extract the whole folder and run **Install.cmd**. The installer checks WezTerm, Docker Sandboxes, PowerShell 7, Git and the shell tools. It preserves your personal WezTerm and PowerShell profiles.
-2. In a **new Windows terminal**, run `piw login` if you need to sign in to Docker, then `piw doctor` to check the host.
-3. Run `piw`, choose **Create project** and give the sandbox a name. The example below uses `pager`. Enter your Radius key at the hidden prompt. Pi opens in an empty `/work` directory.
+| I want to… | Run | Then open a new Windows terminal |
+| --- | --- | --- |
+| Work in local Windows folders | **Install-Terminal.cmd** | Run `piw doctor -HostOnly`, then `piw host` from a folder you use |
+| Use Pi and Windows together | **Install.cmd** | Run `piw login` if Docker needs sign-in, then `piw doctor` and `piw open` |
 
-**Already have code?** [Clone your repository into the sandbox](docs/coding-examples.md#use-your-own-repository) and use its own test suite. You can also [try this repository’s search and editor tests](docs/coding-examples.md#try-this-repository).
+[Download the latest published ZIP](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Check the download](docs/windows-terminal.md#check-the-download) · [Installation and virtualization](docs/guide.md#install)
 
-**Ctrl+Alt+T** opens the picker or toggles the managed window. [Installation and hypervisor setup](docs/guide.md#install)
+**Upgrading?** Extract the new ZIP and rerun the installer for the setup you want. If you already use Pi, choose **Install.cmd**. Restart the managed window and run `piw version` to check the launcher. `piw upgrade` updates dependencies only.
 
-> [!IMPORTANT]
-> Pi runs as **root inside the local sandbox**. The launcher mounts no Windows workspace. Model requests go to Radius and can incur charges. Windows protects the shared key for your user account. New projects reuse it unless you choose a [separate key](docs/guide.md#one-key-for-jev-and-chat).
+### A Windows terminal for everyday work
+
+The Windows installer sets up WezTerm, PowerShell 7, Git, Starship, zoxide and fzf. It skips the sandbox CLI, hypervisor checks and Linux downloads. No model account is required. Run `piw enable-pi` whenever you want to add sandbox support.
+
+In an existing **Windows Git checkout**, run `piw host`. Check the **WINDOWS** label. Run `git status --short --branch`, press **Ctrl+Alt+→** and run `git diff` in the second PowerShell pane. Use **Ctrl+Shift+Z** to zoom the diff and **Ctrl+Alt+E** to open the local folder in VS Code.
+
+![Illustrated Windows tab with two local PowerShell panes for status and diff](docs/windows-panes.svg)
+
+Use **Ctrl+Alt+B** to find an open tab, **Ctrl+Alt+F** for recent Windows folders and **Ctrl+Alt+L** to save this layout. [Set your preferred startup, enable Explorer integration or customise the keys](docs/windows-terminal.md#preferences).
+
+### Your first Pi project
+
+For local Pi projects you also need hardware virtualization, Windows Hypervisor Platform, a Docker account with access to [local Sandboxes](https://docs.docker.com/sandboxes-cli/install/) and a [Radius inference key](https://radius.earendil.com/o/-/api-keys). Choose **Create project** in `piw open`, name it `pager` and enter the key at the hidden prompt. Pi opens in an empty `/work` directory. The launcher installs Node and Pi inside the sandbox.
+
+> **Where commands run matters.** PowerShell can change your real Windows files. Pi and Bash run as **root in the chosen sandbox**, with no Windows workspace mounted. Radius receives model requests and can charge for them. Windows protects the shared key for this user. New projects reuse it unless you choose a [separate key](docs/guide.md#one-key-for-jev-and-chat).
+
+| Focused pane | **Ctrl+Shift+T** or **+** | **Ctrl+Alt+→** | **Ctrl+Alt+E** |
+| --- | --- | --- | --- |
+| Windows PowerShell | Another PowerShell tab | Local PowerShell split | Local VS Code folder |
+| Pi writer | Another writer | Bash in that checkout | Remote checkout |
+| Sandbox Bash | Another Bash tab | Bash in the current folder | Remote folder |
+| Pi review | A new writer | Writable Bash | Remote folder |
+
+A reviewer has inspection tools only. A shell, editor or writer you open from that tab can still change files. **Ctrl+Alt+H** always opens Windows PowerShell. Use **Ctrl+Shift+O** to change projects.
+
+**Already have code?** [Clone it into the sandbox](docs/coding-examples.md#use-your-own-repository) or [try this repository’s search and editor tests](docs/coding-examples.md#try-this-repository).
 
 ## Fix a failing test
 
@@ -67,9 +84,25 @@ Leave the edits uncommitted and keep this local.
 
 Run `node --test page.test.mjs` again in **Bash**. With the same input, pages 1, 2 and 3 should return `[10, 20]`, `[30]` and `[]`. **Ctrl+click** the file reference in Pi to inspect the fix, or press **Ctrl+Alt+E** to [open the folder in VS Code](docs/guide.md#open-the-project-in-vs-code-on-windows).
 
+## Pick up where you left off
+
+| What you want back | How to reopen it |
+| --- | --- |
+| Just the Windows tabs | `piw resume` restores saved Windows folders, splits and focus without attaching Pi. With no saved layout on a cold start it opens PowerShell. |
+| The last mixed window | With the window closed, run `piw open` and choose **Restore last tabs**. |
+| A named setup | **Ctrl+Alt+L** opens saved layouts. Choose **Save current window** to make one. |
+| A running Pi conversation | In that project press **Ctrl+Alt+P**. Closing a Pi tab detaches the client. Type `/quit` in Pi to stop the process. |
+| Project files from a backup | Follow the [backup and restore procedure](docs/guide.md#back-up-and-restore-a-project). `piw restore` imports an archive. |
+
+Close the **whole window** to preserve its layout. The launcher starts new shells and never replays your commands. After a restart, enabled project shortcuts can reconnect at sign-in. Pi can reload a saved conversation. Work pauses while the computer is off, and unsent drafts or running commands can be lost.
+
+[Change the default start action](docs/windows-terminal.md#preferences) · [How recovery works](docs/guide.md#daily-use-and-recovery) · [Troubleshooting](docs/windows-terminal.md#troubleshooting)
+
 ## Why this setup is bespoke
 
 ### Two writers or a reviewer
+
+![Illustrated sandbox tab with Pi, its routed model and Bash checking the same checkout](docs/pi-panes.svg)
 
 Suppose you’re fixing pagination while a second session adds a CSV writer. The choice of tab determines which files Pi sees.
 
@@ -85,7 +118,7 @@ Make the first Git commit before opening a second writer. Outside Git, writers s
 
 ### Your Windows editor on the live checkout
 
-**Ctrl+Alt+E** opens the focused directory over VS Code Remote SSH and reuses a connected project window. In Bash, `cd` into a subfolder first to open just that folder. **Ctrl+click** a file path in Pi to open the file, or a URL to open your browser.
+**Ctrl+Alt+E** opens the focused folder. Windows uses the local VS Code installation. Pi and sandbox Bash use Remote SSH and reuse a connected project window. In a shell, change folders first and wait for the prompt. **Ctrl+click** a file path such as `src/parser.ts:42:7` in Pi or `src\parser.ts:42:7` in PowerShell to jump to the line and column. A web URL opens in your browser.
 
 Select text in Pi to copy it to Windows. Right-click to paste. For a screenshot of a broken layout or a failing JSON fixture, copy the image or file in Windows and press **Ctrl+Alt+V** in a sandbox tab. The launcher transfers it to `/root/piw-inbox` and pastes the Linux path.
 
@@ -193,11 +226,11 @@ Describe a change in your own words and Pi can choose a [Trakflow Daily Skill](h
 
 **Tintin** lets a Pi writer delegate independent changes. Each implementer gets fresh context, a Git worktree and its own Jev routing. The coordinator reviews the commits, integrates them and runs the combined tests. Small fixes usually stay in one session. [See a two-reviewer example](docs/coding-examples.md#ask-for-two-independent-reviews)
 
-In **Windows PowerShell**, replace `pager` with your project name. The picker is also available through `piw` if you forget the name.
+Run these in **Windows PowerShell**, replacing `pager` with your project name. Use `piw open` if you forget it.
 
 ```powershell
 piw open pager       # Focus the project
-piw sessions pager   # Check each session’s folder, mode and claims
+piw sessions pager   # See the folder, branch, clean/dirty state, mode and claims
 piw activity pager   # See recent skills, tool calls and workers for Pi 1
 ```
 
@@ -205,7 +238,11 @@ piw activity pager   # See recent skills, tool calls and workers for Pi 1
 
 | Shortcut | Action |
 | --- | --- |
-| **Ctrl+Alt+T** | Show or hide the managed window |
+| **Ctrl+Alt+T** | Toggle the window or start it with your preference |
+| **Ctrl+Alt+B** / **Ctrl+Alt+F** | Search open tabs / recent Windows folders |
+| **Ctrl+Alt+L** | Save, open, replace or remove a named layout |
+| **Ctrl+Shift+F** / **Ctrl+Shift+Space** | Search scrollback / Quick Select a path, hash or URL |
+| **Ctrl+Shift+Z** / **Ctrl+Alt+Shift+Arrow** | Zoom or restore a pane / resize it |
 | **Ctrl+Shift+O** | Find, open or create a project |
 | **Ctrl+Alt+H** / **Ctrl+Shift+S** | Open PowerShell 7 on Windows / Bash in the current sandbox |
 | **Ctrl+Shift+T** or **+** | Open another tab of the same kind. In Pi, start a new writer |
@@ -215,7 +252,7 @@ piw activity pager   # See recent skills, tool calls and workers for Pi 1
 | **Ctrl+Alt+R** / **Ctrl+Shift+W** | Rename / close the active tab |
 | **Ctrl+Alt+→** / **Ctrl+Alt+↓** | Split the pane with a shell to the right / below |
 | **Ctrl+Shift+Arrow** | Move between panes |
-| **Ctrl+Alt+E** / **Ctrl+click** | Open the current guest directory in VS Code / follow a file or URL |
+| **Ctrl+Alt+E** / **Ctrl+click** | Open the local or remote folder in VS Code / follow a file or URL |
 | **Ctrl+V** or **right-click** | Paste text |
 | **Ctrl+Alt+V** | Transfer files or a screenshot into the sandbox |
 | **Ctrl+Alt+C** | Copy the last marked shell command’s output |
@@ -223,13 +260,6 @@ piw activity pager   # See recent skills, tool calls and workers for Pi 1
 
 [Full keymap and mouse behaviour](docs/guide.md#shortcuts) · [Reading the tab bar](docs/guide.md#reading-the-tab-bar) · [VS Code setup](docs/guide.md#open-the-project-in-vs-code-on-windows)
 
-## Pick up where you left off
-
-**Closing a Pi tab** detaches it. The conversation keeps running in tmux inside the sandbox. Use **Ctrl+Alt+P** to reconnect. To stop Pi, type `/quit` in that session.
-
-**Closing the whole window** preserves its layout. Run `piw` and choose **Restore last tabs** to bring back the projects, folders, splits and focused pane.
-
-**After a restart**, the sign-in shortcut reopens eligible projects. Pi loads the last saved conversation if the old process is gone. Work pauses while the PC is off. Unsaved drafts and running commands can be lost. [Recovery and backups](docs/guide.md#back-up-and-restore-a-project)
 
 ## Keep it current
 
@@ -239,6 +269,6 @@ Run `piw version` to identify your launcher release and `piw doctor pager` to ch
 | --- | --- |
 | Pi, extensions, model catalogue and guest tools | `piw update pager` after quitting the project’s Pi sessions |
 | WezTerm, Docker Sandboxes and shell tools | `piw upgrade` |
-| The Pi WezTerm launcher itself | Extract the [latest release](https://github.com/trakflow/pi-wezterm/releases/latest) and run **Install.cmd** again |
+| The Pi WezTerm launcher itself | Extract the [latest release](https://github.com/trakflow/pi-wezterm/releases/latest) and rerun the installer for your chosen mode |
 
 Run `piw help` for all commands. The [field guide](docs/guide.md) covers setup, credentials, recovery and maintenance. For development, see the [test commands](docs/guide.md#updates-and-checks) and [worktree design](docs/pi-session-worktrees.md).

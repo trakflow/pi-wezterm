@@ -1,21 +1,29 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param([switch]$Plan, [switch]$Offline, [switch]$Upgrade)
+param([switch]$Plan, [switch]$Offline, [switch]$Upgrade, [switch]$TerminalOnly, [switch]$NoRegistration)
 . "$PSScriptRoot\app\windows.ps1"
 . "$PSScriptRoot\app\install-shell.ps1"
 $ProgressPreference = 'SilentlyContinue'
 $launcherVersion = Get-PiwVersion
 Write-Output $launcherVersion
 if ([Environment]::OSVersion.Version.Build -lt 22000 -or ![Environment]::Is64BitOperatingSystem) {
-    throw 'Local Docker Sandboxes needs 64-bit Windows 11.'
+    throw 'Pi WezTerm needs 64-bit Windows 11.'
 }
 $App = Join-Path $Root 'app'
 $Guest = Join-Path $Root 'guest'
 $Tools = Join-Path $Root 'tools'
+$modeFile = Join-Path $Root 'installation.txt'
 $FeatureGuide = 'In an administrator PowerShell run Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All -NoRestart, then restart Windows.'
 if ($Plan) {
-    Write-Output "Install the user launcher in $App and add it to user PATH. Preserve personal WezTerm files."
-    Write-Output 'Create a Pi WezTerm Quick shortcut (Ctrl+Alt+T). Save managed tab layouts under the user install folder.'
+    Write-Output "Install the user launcher in $App. Preserve personal WezTerm files."
+    if (!$NoRegistration) {
+        Write-Output 'Add the launcher to user PATH. Create Pi WezTerm Quick (Ctrl+Alt+T) and PowerShell shortcuts.'
+    }
+    Write-Output 'Save managed tab layouts under the user install folder.'
+    if ($TerminalOnly) {
+        Write-Output 'Windows terminal only. Verify WezTerm, PowerShell 7, Git and Windows builds of Starship, zoxide and fzf.'
+        return
+    }
     Write-Output 'Use Docker.sbx, Windows Hypervisor Platform and a verified WezTerm with repaired ConPTY. Pi stays inside the local VM.'
     Write-Output 'Ensure stable PowerShell 7 and Git. Cache verified Windows and guest releases of Starship, zoxide and fzf. Keep user shell profiles unchanged.'
     if (!(Test-PiwHypervisor)) { Write-Warning $FeatureGuide }
@@ -45,6 +53,7 @@ function Install-SandboxCli {
 
 # Keep complete WezTerm builds side by side so upgrades leave live windows running.
 function Install-PiwTerminal {
+    $checkHost = $TerminalOnly -or ($PSScriptRoot -eq $Root -and [IO.File]::Exists($modeFile) -and [IO.File]::ReadAllText($modeFile) -eq 'terminal')
     $record = Join-Path $Root 'terminal.json'
     $old = $null
     if (Test-Path -LiteralPath $record) {
@@ -74,7 +83,7 @@ function Install-PiwTerminal {
                 Remove-Item -LiteralPath $zip
                 $exe = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Filter wezterm.exe)
                 if ($exe.Count -ne 1 -or !(Test-PiwTerminal $exe[0].FullName)) { throw 'WezTerm is missing the Windows console repair.' }
-                if (!(Test-PiwBindings $exe[0].FullName "$PSScriptRoot\app\wezterm.lua")) { throw 'New WezTerm build failed input checks. Keeping the previous build.' }
+                if (!(Test-PiwBindings $exe[0].FullName "$PSScriptRoot\app\wezterm.lua" -HostOnly:$checkHost)) { throw 'New WezTerm build failed input checks. Keeping the previous build.' }
                 $path = $exe[0].FullName
                 $digest = $expected
             }
@@ -87,17 +96,17 @@ function Install-PiwTerminal {
         }
     }
     if (!$path) { throw 'No compatible WezTerm. Connect to GitHub and rerun installation. The 20240203 build has a Windows input bug.' }
-    if (!(Test-PiwBindings $path "$PSScriptRoot\app\wezterm.lua")) { throw 'WezTerm input verification failed.' }
+    if (!(Test-PiwBindings $path "$PSScriptRoot\app\wezterm.lua" -HostOnly:$checkHost)) { throw 'WezTerm input verification failed.' }
     Write-PiwFile $record (@{path=$path; digest=$digest} | ConvertTo-Json)
     & $path --version
 }
 
 foreach ($dir in $App,$Guest,$Tools,$Profiles,"$Root\layouts") { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-Install-SandboxCli
+if (!$TerminalOnly) { Install-SandboxCli }
 Install-PiwTerminal
 Install-PiwShell
 # Copy only known application assets. Never package a local credential or project checkout.
-foreach ($file in 'windows.ps1','github.ps1','sessions.ps1','backup.ps1','windows-clipboard.ps1','radius.ps1','launcher.ps1','editor.ps1','purge.ps1','piw.cmd','paste.ps1','appearance.lua','layout.lua','status.lua','pickers.lua','file-links.lua','keys.lua','wezterm.lua','quick.ps1','install-shell.ps1','host-shell.ps1','starship-host.toml') {
+foreach ($file in 'windows.ps1','github.ps1','sessions.ps1','backup.ps1','windows-clipboard.ps1','radius.ps1','launcher.ps1','editor.ps1','purge.ps1','piw.cmd','paste.ps1','appearance.lua','layout.lua','status.lua','pickers.lua','file-links.lua','keys.lua','wezterm.lua','quick.ps1','install-shell.ps1','host-shell.ps1','starship-host.toml','preferences.ps1','local-editor.ps1','navigation.lua') {
     $source = Join-Path "$PSScriptRoot\app" $file
     if ($source -ne (Join-Path $App $file)) { Copy-Item -LiteralPath $source -Destination $App -Force }
 }
@@ -108,14 +117,22 @@ foreach ($file in 'session.sh','mise.sh','instructions.mjs','pi-instructions.md'
 if ($PSScriptRoot -ne $Root) {
     Copy-Item -LiteralPath "$PSScriptRoot\install.ps1","$PSScriptRoot\VERSION" -Destination $Root -Force
 }
-$userPath = [string][Environment]::GetEnvironmentVariable('Path','User')
-if (($userPath -split ';') -notcontains $App) {
-    [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $App).TrimStart(';'), 'User')
+Write-PiwFile $modeFile $(if ($TerminalOnly) { 'terminal' } else { 'full' })
+function Install-PiwDesktop {
+    $userPath = [string][Environment]::GetEnvironmentVariable('Path','User')
+    if (($userPath -split ';') -notcontains $App) {
+        [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $App).TrimStart(';'), 'User')
+    }
+    if (($env:Path -split ';') -notcontains $App) { $env:Path += ";$App" }
+    Write-Output "Installed $App\piw.cmd"
+    . "$App\quick.ps1"
+    Install-PiwShortcut $App
 }
-if (($env:Path -split ';') -notcontains $App) { $env:Path += ";$App" }
-Write-Output "Installed $App\piw.cmd"
-. "$App\quick.ps1"
-Install-PiwShortcut $App
+if (!$NoRegistration) { Install-PiwDesktop }
+if ($TerminalOnly) {
+    Write-Output 'Windows terminal ready. Use piw host for a new tab or piw resume for saved Windows tabs. Run piw enable-pi to add sandboxes later.'
+    return
+}
 Write-Output 'Run piw host for PowerShell 7 with Starship. Use piw shell NAME for Bash after sandbox setup.'
 if (!(Test-PiwHypervisor)) { Write-Warning $FeatureGuide }
 Write-Output 'Run piw login, then piw to choose a project. Enter the shared inference-only Radius key once. Use piw key to rotate it.'

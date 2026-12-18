@@ -20,7 +20,8 @@ local function read(path)
   return text
 end
 
-return function(layout, spawn)
+return function(layout, spawn, nav)
+  nav=nav or {}
   local function find(window,profile,id)
     local shell
     for _,tab in ipairs(window:mux_window():tabs()) do
@@ -70,7 +71,8 @@ return function(layout, spawn)
     if active.PIW_KIND == 'picker' and layout.has_saved() then
       table.insert(choices,{id='@restore',label='Restore last tabs'})
     end
-    for _,path in ipairs(files(profiles)) do
+    if layout.has_windows() then table.insert(choices,{id='@windows',label='Resume Windows tabs'}) end
+    for _,path in ipairs(nav.terminal and {} or files(profiles)) do
       local name = path:match('[/\\]piw%-([^/\\]+)%.box$') or path:match('[/\\]piw%-([^/\\]+)%.box%.pending$')
       if project_name(name) and not seen[name] then table.insert(names,name); seen[name]=true end
     end
@@ -80,13 +82,20 @@ return function(layout, spawn)
         not read(profiles .. '/piw-' .. name .. '.box.ready') and '  ·  finish setup' or ''
       table.insert(choices,{id=name,label=name..note})
     end
-    table.insert(choices,{id='+',label='+  Create project'})
+    if not nav.terminal then table.insert(choices,{id='+',label='+  Create project'}) end
     table.insert(choices,{id='@host',label='Windows PowerShell 7'})
+    if nav.recent_enabled then table.insert(choices,{id='@recent',label='Recent Windows folders'}) end
+    table.insert(choices,{id='@tabs',label='Switch open tab'})
+    table.insert(choices,{id='@layouts',label='Saved layouts'})
     window:perform_action(act.InputSelector {
-      title='Pi projects', choices=choices, fuzzy=true, fuzzy_description='Find a project',
+      title='Pi WezTerm', choices=choices, fuzzy=true, fuzzy_description='Find a project or destination',
       action=w.action_callback(function(win,p,id)
         if id == '+' then win:perform_action(create,p)
         elseif id == '@host' then spawn(win,p,'host')
+        elseif id == '@windows' then win:perform_action(nav.windows,p)
+        elseif id == '@recent' then win:perform_action(nav.recent,p)
+        elseif id == '@tabs' then win:perform_action(nav.tabs,p)
+        elseif id == '@layouts' then win:perform_action(nav.layouts,p)
         elseif id == '@restore' then
           if layout.restore(win:mux_window()) then close_welcome(win,p) end
         elseif id then open_project(win,p,id,false,true) end
@@ -108,9 +117,10 @@ return function(layout, spawn)
       if token and #token == 32 then
         local ok,r = pcall(w.json_parse,read(file) or '')
         if os.remove(file) and ok and type(r) == 'table' and type(r.time)=='number' and math.abs(os.time()-r.time) <= 30 then
-          if r.action == 'picker' then window:perform_action(projects,pane)
-          elseif r.action == 'host' then spawn(window,pane,'host',nil,nil,nil,layout.valid_dir(r.dir,'host'))
-          elseif r.action == 'project' then open_project(window,pane,r.profile,r.fresh,false) end
+          if r.action == 'picker' or r.action=='all' then window:perform_action(projects,pane)
+          elseif r.action == 'host' then spawn(window,pane,'host',nil,nil,nil,layout.valid_dir(r.dir,'host'),r.prompt)
+          elseif r.action == 'windows' then window:perform_action(nav.windows,pane)
+          elseif r.action == 'project' and not nav.terminal then open_project(window,pane,r.profile,r.fresh,false) end
           return
         end
       end

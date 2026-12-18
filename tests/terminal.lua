@@ -33,6 +33,10 @@ local function run(host)
       end
     end}),
     run_child_process=function(args)
+      if args[1]=='C:/tools/zoxide.exe' then
+        assert(args[2]=='query' and args[3]=='-l')
+        return true,'C:\\Work Space\\a & b\r\n/untrusted\r\n\\\\server\\share\r\nD:\\client\r\n'
+      end
       flags=args
       return true, w.json_encode({text=clipboard})
     end
@@ -41,6 +45,9 @@ local function run(host)
   local env = setmetatable({
     require=function(name) assert(name=='wezterm'); return fake end,
     io={open=function(path)
+      if path:match('/shell%.json$') then
+        return {read=function() return '{"zoxide":{"exe":"C:/tools/zoxide.exe"}}' end,close=function() end}
+      end
       if path:match('beta%.box%.ready$') then return {read=function() return 'ready' end,close=function() end} end
       if path:match('beta%.box$') then return {read=function() return 'piw-beta-0123456789ab' end,close=function() end} end
     end},
@@ -103,8 +110,22 @@ local function run(host)
   assert(spawn.set_environment_variables[host and 'PIW_HOST_DIR' or 'PIW_GUEST_DIR']==vars.PIW_DIR)
   assert(not table.concat(spawn.args,' '):find(vars.PIW_DIR,1,true))
   key('o','CTRL|SHIFT')(win,pane)
-  assert(shown.name=='InputSelector' and #shown.spec.choices==4 and shown.spec.choices[1].id=='beta')
+  assert(shown.name=='InputSelector' and shown.spec.choices[1].id=='beta')
+  local ids={}
+  for _,choice in ipairs(shown.spec.choices) do ids[choice.id]=true end
+  assert(ids['@recent'] and ids['@layouts'] and ids['@tabs'])
+  assert(key('b','CTRL|ALT') and key('f','CTRL|ALT') and key('l','CTRL|ALT'))
   local select_project=shown.spec.action
+  key('b','CTRL|ALT')(win,pane)
+  assert(shown.name=='InputSelector' and #shown.spec.choices==1)
+  shown.spec.action(win,pane,'1')
+  assert(foreground)
+  foreground=false
+  key('f','CTRL|ALT')(win,pane)
+  assert(#shown.spec.choices==2 and shown.spec.choices[2].label=='D:\\client')
+  shown.spec.action(win,pane,'1')
+  assert(spawn.set_environment_variables.PIW_HOST_DIR=='C:\\Work Space\\a & b')
+  assert(spawn.set_environment_variables.PIW_MODE=='host')
   select_project(win,pane,'beta')
   assert(not background and spawn.set_environment_variables.PIW_PROFILE=='beta')
   assert(spawn.args[#spawn.args-3]=='attach' and spawn.args[#spawn.args-2]=='beta')
@@ -119,7 +140,19 @@ local function run(host)
   assert(spawn.args[#spawn.args]=='reports' and spawn.args[#spawn.args-1]=='setup')
   name=''
   if host then
-    assert(not key('n','CTRL|ALT') and not key('p','CTRL|ALT') and not key('e','CTRL|ALT'))
+    assert(not key('n','CTRL|ALT') and not key('p','CTRL|ALT'))
+    key('e','CTRL|ALT')(win,pane)
+    assert(background and table.concat(background,' '):find('local-editor.ps1',1,true))
+    assert(not table.concat(background,' '):find('a & b',1,true))
+    background=nil
+    local click=hooks['open-uri']
+    assert(click(win,pane,[[piw-local:src\main.ts:42:7]])==false and background[#background]=='42:7')
+    background=nil
+    assert(click(win,pane,'https://example.org/src/main.ts:7')==nil and not background)
+    assert(click(win,pane,'piw-file:/work/main.ts:9')==false and not background)
+    assert(click(win,pane,'file:///C:/Work%20Space/src/check.ts#L2')==false and background[#background]=='2:1')
+    background=nil
+    assert(click(win,pane,[[piw-local:\\server\share\file.txt]])==false and not background)
   else
     local edit=assert(key('e','CTRL|ALT'))
     local palette=false
@@ -128,7 +161,7 @@ local function run(host)
     end
     assert(palette)
     local current='piw-beta-0123456789ab'
-    for _,kind in ipairs({'host','picker','setup'}) do
+    for _,kind in ipairs({'picker','setup'}) do
       storage.piw_target_8={kind=kind}
       edit(win,pane)
       assert(not background and alert:find('Focus'))
@@ -143,6 +176,7 @@ local function run(host)
     storage.piw_target_8={kind='attach',profile='beta',box=current}
     local click=hooks['open-uri']
     vars.PIW_DIR='/work/demo'
+    assert(click(win,pane,'piw-local:C:/file.ts:1')==false and not background)
     modifiers='CTRL'
     assert(click(win,pane,'piw-file:src/main.ts:42:7')==false and sleeps==1)
     assert(background and background[#background]=='42:7')
@@ -201,7 +235,7 @@ local function run(host)
     end
     storage.piw_target_8={kind='host'}
     assert(click(win,pane,'piw-file:src/main.ts:42')==false and not background)
-    assert(click(win,pane,'file:///C:/src/file.ts')==nil)
+    assert(click(win,pane,'file:///C:/src/file.ts')==false and not background)
     storage.piw_target_8={kind='attach',profile='beta',box=current}
     for _,bad in ipairs({'', 'C:/windows', 'relative', '/a\nnew', '/'..string.rep('x',4096)}) do
       vars.PIW_DIR=bad

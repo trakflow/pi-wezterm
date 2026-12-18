@@ -2,11 +2,19 @@
 
 [Home](../README.md) · [Coding examples](coding-examples.md) · [Installation](#install) · [Project tools](#project-tools-with-mise) · [Radius and Jev](#one-key-for-jev-and-chat) · [Skills and MCP](#mcp-connections-and-trakflow-daily-skills) · [Projects and recovery](#daily-use-and-recovery) · [Keyboard shortcuts](#shortcuts) · [Updates](#updates-and-checks)
 
-Run `piw` to choose a project, restore the last workspace or open PowerShell 7. One WezTerm window can hold several projects and Windows tabs. Each project owns one named, local [Docker Sandbox](https://docs.docker.com/ai/sandboxes/usage/) with a private Linux filesystem. Pi, its extensions and all commands it runs execute as **root inside the guest**. The launcher mounts no Windows workspace, Docker Desktop socket or Windows home directory.
+Run `piw` for your preferred start action or `piw open` for the picker. One WezTerm window can hold Windows tabs and multiple projects. Each Pi project owns one named, local [Docker Sandbox](https://docs.docker.com/sandboxes-cli/usage/) with a private Linux filesystem. Pi, its extensions and all commands it runs execute as **root inside the guest**. The launcher mounts no Windows workspace, Docker Desktop socket or Windows home directory.
 
 Model inference still uses the network. A local sandbox keeps execution on this machine. It cannot continue computing while Windows is off.
 
 ## Install
+
+### Windows terminal only
+
+On Windows 11 x64, extract the distribution and double-click **Install-Terminal.cmd**. Alternatively run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -TerminalOnly`. A first install uses WinGet for missing PowerShell 7 and Git. It skips Docker and guest tool downloads. Open a new terminal and run `piw doctor -HostOnly` and `piw host`. [Windows workflows, preferences and recovery](windows-terminal.md)
+
+Run `piw enable-pi` later to install the remaining dependencies. Restart the managed window and continue at step 3 below. Existing files, projects and settings stay in place. Run `piw open` for the picker regardless of your preference.
+
+### Full installation with Pi
 
 1. Use Windows 11 x64 with hardware virtualization enabled, Windows PowerShell 5.1 and [WinGet](https://learn.microsoft.com/windows/package-manager/winget/). Docker Sandboxes requires Docker sign-in and access to local sandboxes. It has a standalone CLI. Docker Desktop, WSL, host Node and host Pi are unnecessary.
 2. [Download the Windows release ZIP](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) and extract the entire folder. Double-click **Install.cmd**, or run the following from the extracted folder.
@@ -25,7 +33,8 @@ Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All -NoRe
 
 ```powershell
 piw login
-piw
+piw doctor
+piw open
 ```
 
 Setup creates a mountless sandbox, configures its Radius proxy, installs the guest tools, checks the model catalog and opens Pi. When the guest lacks Node 24 or newer and npm, setup downloads the official Node 24 Linux x64 bundle from `nodejs.org`, checks its SHA-256 digest and installs it inside the sandbox. Allow a few minutes for the first image and packages. Setup shows the Node download progress, package versions and catalog check. If you open another Pi or Bash tab for the same project during setup, it waits until the first tab finishes installing. Pick the unfinished project again to finish an interrupted install. For another project, use `piw setup billing`. Profile names start with a letter and use up to 36 lowercase letters, digits or hyphens.
@@ -219,18 +228,22 @@ On a fresh Pi process, a notice flags outstanding claims and interrupted or fail
 
 | Windows command | Result |
 |---|---|
-| `piw` or `piw open` | Open the project picker. On a cold start choose **Restore last tabs** to recover the workspace |
+| `piw` / `piw open` | Use the preferred start action / explicitly open the picker. On a cold start choose **Restore last tabs** for the mixed workspace |
 | `piw pick` | Pick a project by number or enter a name to open or create it |
 | `piw open billing` | Reconnect to the `billing` profile |
 | `piw list` | Show projects including interrupted setup and their Docker sandbox names |
 | `piw setup NAME -NoOpen` | Finish installation without opening a terminal |
-| `piw sessions [name]` | List session numbers, titles, paths, running state and tmux client counts |
+| `piw sessions [name]` | List each conversation’s number, title, folder, mode, state, clients, branch, changes, claims and unfinished work. Git runs on demand inside the sandbox |
 | `piw activity [name] [-PiSession N]` | Inspect recent skill commands, direct reads, tool calls and Tintin workers for an existing session. Defaults to Pi 1. |
 | `piw stop NAME -PiSession 2` | Type `STOP 2` to end a session. Unsaved input and work in progress can be lost |
 | `piw archive NAME -PiSession 2` | Hide a stopped session from restoration and the picker. Use `unarchive` to bring it back |
 | `piw relocate NAME -PiSession 2 -Directory /piw-trees/pi-2` | Point a stopped session at an existing guest folder. Writers cannot take Pi 1’s primary checkout or another writer’s worktree |
 | `piw rollback NAME` | Switch back to the previous staged Pi core while all Pi sessions are stopped |
-| `piw host` | Open a PowerShell 7 tab in the current Windows directory |
+| `piw host` | Open PowerShell in the current drive-letter folder. Use `piw host -HostPath "C:\Work Space"` for an existing folder |
+| `piw resume` | Resume Windows tabs independently of Pi |
+| `piw preferences` | Show settings. [Choose the startup, appearance and shortcuts](windows-terminal.md#preferences) |
+| `piw explorer enable` / `piw explorer disable` | Add or remove the current user’s Explorer context menu entry |
+| `piw doctor -HostOnly` | Check WezTerm, shortcuts, PowerShell, Git and shell tools without Docker |
 | `piw quick` | Show or minimize Pi WezTerm from anywhere with **Ctrl+Alt+T** |
 | `piw fresh NAME` | Start with Pi 1 and skip saved tabs. Close that project's tabs first. Pi history is preserved |
 | `piw shell NAME` | Open a root shell in the named guest at `/work` |
@@ -247,7 +260,9 @@ On a fresh Pi process, a notice flags outstanding claims and interrupted or fail
 
 Supply the name for guest commands when multiple projects exist. On first setup you can use `piw shell billing` and `git clone https://github.com/OWNER/REPOSITORY.git .` in the empty guest workspace. Use a dedicated, scoped Git credential for private work. Connecting an account leaves your repositories untouched. The [writer instructions](../guest/pi-instructions.md) let Pi commit, merge and push requested changes with the permissions you provide. Say “keep this local” to limit a task.
 
-**Closing the terminal.** Close the whole window to retain its tabs. Docker runs the sandbox detached. Each Pi conversation runs in a separate tmux session. Run `piw` and choose **Restore last tabs** to reopen the window. Closing a tab or pressing Ctrl+B, then D detaches that client. Use **Ctrl+Alt+P** to return. To stop a Pi process, use `/quit` in that session. Reattaching takes over the selected conversation’s terminal connection. A second client for that same session is detached. Use separate session numbers for independent tabs.
+**Closing the terminal.** Close the whole window to retain its tabs. Docker runs the sandbox detached. Each Pi conversation runs in a separate tmux session. Run `piw open` and choose **Restore last tabs** to reopen the window. Closing a tab or pressing Ctrl+B, then D detaches that client. Use **Ctrl+Alt+P** to return. To stop a Pi process, use `/quit` in that session. Reattaching takes over the selected conversation’s terminal connection. A second client for that same session is detached. Use separate session numbers for independent tabs.
+
+**Open here or resume.** `piw host` opens a new local tab. When it would replace a previous Windows group, the launcher keeps that group separately for **Resume Windows tabs** or `piw resume`. This retains an earlier layout across folder changes and splits. Once resumed, those tabs become part of the current window. Use **Ctrl+Alt+L** to keep several [named layouts](windows-terminal.md#save-a-layout).
 
 **Layout recovery.** The managed window keeps its mixed layout in `%LOCALAPPDATA%\PiWezTerm\layouts`. The launcher keeps per-project snapshots and preserves other projects when you launch only one project or the Windows shell. It restores tab order, split orientation and proportions, active tab, focused pane and shell folders. It samples changes about every 1.5 seconds and waits two seconds before accepting a smaller layout so shutdown does not erase tabs one by one. The previous valid snapshot is a fallback. A sudden crash can lose the latest change. The sandbox ID prevents stale tabs from attaching to a new project with the same name.
 
@@ -293,9 +308,11 @@ The optional `piw mcp NAME -GitHub` connection is read-only and separate. To che
 
 ### Open the project in VS Code on Windows
 
-Press **Ctrl+Alt+E** to open the focused pane’s directory in VS Code. In Bash, run `cd /work/billing` and wait for the prompt. The shortcut now opens `/work/billing`. In Pi it opens the session’s working directory. For a new writer, **Ctrl+Alt+N** carries the selected subfolder into a task worktree. To inspect this checkout directly, use **Ctrl+Alt+P → Review current files**. A temporary `cd` inside one of Pi’s tool calls leaves the session directory unchanged.
+In Windows PowerShell, **Ctrl+Alt+E** opens the current Windows drive folder locally. **Ctrl+click** on a Windows file path opens an existing file with optional line and column. [Local editor examples](windows-terminal.md#open-code-in-vs-code)
 
-The shortcut reuses a connected VS Code window in that sandbox. If several are connected to the same sandbox, the launcher prefers a matching remote extension host working directory and uses the newest host to break ties. When no connected editor is available, it opens a new window. Windows projects and other sandboxes keep their own windows. Changing folders can reload the VS Code workspace. Your Pi session stays running in WezTerm. You can also press **Ctrl+Alt+Space** and choose **Open current sandbox directory in VS Code**.
+In a sandbox press **Ctrl+Alt+E** to open the focused pane’s directory in VS Code. In Bash, run `cd /work/billing` and wait for the prompt. The shortcut now opens `/work/billing`. In Pi it opens the session’s working directory. For a new writer, **Ctrl+Alt+N** carries the selected subfolder into a task worktree. To inspect this checkout directly, use **Ctrl+Alt+P → Review current files**. A temporary `cd` inside one of Pi’s tool calls leaves the session directory unchanged.
+
+The shortcut reuses a connected VS Code window in that sandbox. If several are connected to the same sandbox, the launcher prefers a matching remote extension host working directory and uses the newest host to break ties. When no connected editor is available, it opens a new window. Windows projects and other sandboxes keep their own windows. Changing folders can reload the VS Code workspace. Your Pi session stays running in WezTerm. You can also press **Ctrl+Alt+Space** and choose **Open current directory in VS Code**.
 
 In Pi, **Ctrl+click** a file reference to open the file in the connected VS Code window. For example, `src/export.ts:42:7` jumps to line 42, column 7. A line alone defaults to column 1. Links such as `README.md#L12` and `Export.cs(42,7)` work too. Quote paths with spaces, as in `"src/My Export.ts":42`. Relative paths start at the Pi session’s working directory. An absolute path such as `/work/billing/src/export.ts:42` identifies the file directly.
 
@@ -324,15 +341,17 @@ The editor has guest root access. Changes are immediately visible to Pi and othe
 
 ## Starship prompts and navigation
 
-* **Windows** — `piw host` launches a labeled PowerShell 7 session. The default `starship-host.toml` shows the current folder, Git branch and changes, and project icons based on local files. Your PowerShell profiles stay untouched. The host tab never transfers attachments to a sandbox.
+* **Windows** — `piw host` launches a labeled PowerShell 7 session. The default `starship-host.toml` shows the current folder, Git branch and changes, and project icons based on local files. PowerShell starts with `-NoProfile`. Your profiles are preserved and their aliases and imports are skipped. The host tab never transfers attachments to a sandbox.
 * **Sandbox** — Press **Ctrl+Shift+S** in the Pi window to open a root Bash tab in that sandbox. You can also run `piw shell [name]` from a terminal. The default `starship.toml` shows Git status, command duration and detected runtime versions for .NET, Node, Python, Rust, Go and Java. Pi keeps its own full-screen interface.
 * **Both** — Visit a directory, then use `z name` to jump back or `zi` to select a remembered directory with fzf. Windows and each guest maintain separate histories. Personal Starship configuration takes precedence.
 
-To skip Starship on Windows, set `$env:PIW_PROMPT = 'off'` in PowerShell before launching a new `piw host` tab. In a sandbox, add `export PIW_PROMPT=off` to `/root/.bashrc` and open a new Bash tab. Directory navigation stays available in both shells.
+To turn off Starship persistently in Windows, run `piw preferences -Prompt off` and restart the managed window. `-Prompt default` respects the `PIW_PROMPT` environment setting again. In a sandbox, add `export PIW_PROMPT=off` to `/root/.bashrc` and open a new Bash tab. Directory navigation stays available in both shells.
 
 The installer checks both tool archives against the release digests. The next `piw setup` for a new sandbox, `piw shell NAME`, or `piw update NAME` transfers any changed Linux tools and verifies all three checksums again before switching the guest to them. An existing Pi session stays running. You can use `piw host` without enabling virtualization.
 
 ## Terminal shortcuts and feedback
+
+See the [Windows guide](windows-terminal.md) for a two-pane code review and examples using only PowerShell. The table below uses the default key assignments.
 
 Pi WezTerm uses a private configuration and leaves personal WezTerm files untouched. It uses Nightfox, 19 pt JetBrains Mono with fallback fonts, 95% opacity and 6 px of padding on each side. A steady bar shows the insertion point without blinking. Full-screen programs can select their own cursor. Inactive panes dim slightly.
 
@@ -352,7 +371,10 @@ Numbered tabs show the current folder or Pi. While a shell command runs, the tab
 |---|---|
 | Ctrl+Shift+1 through 9 | Go directly to the matching tab. 9 selects the ninth tab |
 | Ctrl+Alt+R | Rename the current tab. Submit a blank name to restore automatic titles, or press Escape to cancel |
-| Ctrl+Alt+T | Show or minimise Pi WezTerm. Starts at the picker when closed |
+| Ctrl+Alt+T | Show or minimise Pi WezTerm. Starts with your preference when closed |
+| Ctrl+Alt+B / Ctrl+Alt+F | Find an open tab across environments / choose a recent Windows directory |
+| Ctrl+Alt+L | Save, replace, open or remove a named layout |
+| Ctrl+Shift+N | Add a PowerShell tab in the managed window |
 | Ctrl+Alt+H | Open a Windows PowerShell 7 tab |
 | Ctrl+Tab / Ctrl+Shift+Tab | Switch to the next or previous tab |
 | Ctrl+Shift+W | Close the active tab |
@@ -360,11 +382,16 @@ Numbered tabs show the current folder or Pi. While a shell command runs, the tab
 | Ctrl+Shift+T or **+** | Open another tab of the same kind. From Pi, start a new writer |
 | Ctrl+Alt+N | Start a new writer with automatic Git worktree allocation |
 | Ctrl+Alt+P | Find or resume a session, or review current files in place |
-| Ctrl+Alt+E | Open the current Pi or Bash directory in the project’s VS Code window |
-| Ctrl+click a file in Pi | Open the file at the indicated line and column in VS Code |
+| Ctrl+Alt+E | Open the focused folder in VS Code. PowerShell uses local files. Pi and sandbox Bash use Remote SSH |
+| Ctrl+click a file in Pi or PowerShell | Open the remote or local file at the indicated line and column |
 | Ctrl+Shift+S | Open Bash in the same sandbox |
 | Ctrl+Alt+Right / Ctrl+Alt+Down | Split to the right / below with a shell in the current folder. From Pi, open the guest workspace |
-| Ctrl+Shift+Arrow | Focus another pane |
+| Ctrl+Shift+Arrow / Ctrl+Alt+Shift+Arrow | Focus / resize a pane |
+| Ctrl+Shift+Z | Zoom one pane or return to the split |
+| Ctrl+Shift+F / Ctrl+Shift+X | Search scrollback / enter keyboard copy mode |
+| Ctrl+Shift+Space | Quick Select a path, Git hash or URL |
+| Ctrl+Shift+PageUp / PageDown | Move the active tab left or right |
+| Ctrl+= / Ctrl+Shift+Minus / Ctrl+0 | Increase, decrease or reset the font size |
 | Ctrl+Alt+PageUp / PageDown | Jump to the previous / next shell prompt |
 | Drag / double-click / triple-click in fullscreen Pi | Copy a selection, word or line to Windows. The wheel still scrolls Pi |
 | Triple-click in a shell | Select and copy a marked prompt, command or output block |
@@ -382,7 +409,7 @@ WezTerm handles left-button selection in the active Pi pane. It does not require
 
 ### Configuration files
 
-The launcher loads `app/wezterm.lua`. The private configuration separates `appearance.lua` for fonts and colors, `keys.lua` for shortcuts and paste, `pickers.lua` for projects and Pi sessions, `status.lua` for titles, notifications and the cached status bar, and `layout.lua` for recovery. The status bar uses metadata already in WezTerm and skips unchanged redraws. It never polls Docker or Radius. The installer refreshes the managed files, so keep custom changes in your source copy.
+The launcher loads `app/wezterm.lua`. The private configuration separates `appearance.lua` for fonts and colors, `keys.lua` for shortcuts and paste, `pickers.lua` for projects and Pi sessions, `navigation.lua` for tab search, recent folders and layouts, `status.lua` for titles, notifications and the cached status bar, and `layout.lua` for recovery. The status bar uses metadata already in WezTerm and skips unchanged redraws. It never polls Docker or Radius. The installer refreshes the managed files, so use `piw preferences` for persistent customisation.
 
 ## Updates and checks
 
@@ -398,6 +425,7 @@ Source checks require Node 24 and Git Bash only on a developer machine. They use
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\windows.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\desktop.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\layout.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\purge.ps1
 node --test tests/*.test.mjs

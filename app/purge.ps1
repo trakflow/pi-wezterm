@@ -65,9 +65,10 @@ function Remove-PiwProject {
             [IO.Directory]::Delete($sessions, $false)
         }
         # Each managed tab belongs to one project or Windows. Keep the surviving selection.
-        foreach ($suffix in @('', '.previous')) {
-            $path = "$Root\layouts\workspace.json$suffix"
-            if (![IO.File]::Exists($path)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath "$Root\layouts" -File -ErrorAction SilentlyContinue) {
+            if ($file.Name -cnotmatch '\A(workspace|named-[a-z][a-z0-9-]{0,35})\.json(\.previous)?\z' -or
+                ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            $path = $file.FullName
             try { $state = [IO.File]::ReadAllText($path) | ConvertFrom-Json }
             catch { Write-Warning "Skipped unreadable layout $path."; continue }
             if ($state.id -ne 'workspace' -or $state.version -ne 2) { continue }
