@@ -162,6 +162,8 @@ piw activity harness -PiSession 2
 
 Check Pi 1’s `team` request for **two Agent calls**, **two completed `piw-reviewer` workers** and **`Reviewer timing: overlapping`**. Two completed reviews can also run sequentially. The search reviewer covers both 403 faults. The editor reviewer covers the sort. The writer runs the tests.
 
+If you check while the reviews are running, look for `2 piw-reviewer running`. Run the command again after both finish to see the timing. If you sent another message in the meantime, look under **Earlier request** for the original `team` command.
+
 To verify those predictions, send this follow-up to **Pi 1**. Check the first failing assertion because a test can stop before it reaches the line a reviewer cited.
 
 ```text

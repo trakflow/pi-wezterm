@@ -29,11 +29,14 @@ const roles = {
       "164843ed33e752f896c958c3b57120580bd9df1821f9589b5dffa37143d6a098",
       "f9fa45f2ab94a7d7cec0d150e05cc5e98352a2e350e54caa004d77507a99d494",
       "b84bbd5f443dbbd5e22caf5c5cfd12bfd37ec254779207039845d79e0b885ed3",
+      "e3425de36b1de86501ccb2a13d7dea4cbae8a058da34a211f6bfc2d8962c3b96",
     ],
     description: "Review one axis of a diff, such as standards or specification. Return findings without editing files.",
     // The MCP extension can reactivate Code Mode after Tintin narrows the tool set.
     // Skip its startup in reviewers only. Keep Pi WezTerm loaded for Jev and piw_diff.
-    options: "run_in_background: false\nisolation: off\nexclude_extensions: builtin:mcp\ntools: read, grep, find, ls, ext:piw-tintin/piw_diff",
+    // Tintin gives the role file priority over the Agent call. Let the caller choose
+    // whether to wait for a result or continue while the reviewer runs.
+    options: "isolation: off\nexclude_extensions: builtin:mcp\ntools: read, grep, find, ls, ext:piw-tintin/piw_diff",
     body: "Review only the requested axis. Use piw_diff with the supplied base commit ID to inspect changes and verify HEAD. Omit base for pending edits only. Do not run project code, tests, probes, setup or installs. Compare the writer's test command, revision and result with the diff and tests. Report what that evidence covers and flag missing or stale results. " +
       "For requirements review, flag missing acceptance rules instead of inferring them from the implementation. " + outputChecks +
       "Where rules compete, trace the tests with their priority reversed. Report which assertion distinguishes the outcomes or, if no assertion would fail, give the writer a distinguishing input and the expected result from the specification. " +

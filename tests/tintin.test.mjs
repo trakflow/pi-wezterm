@@ -41,7 +41,8 @@ test("fresh roles use Jev and separate conversations, preserving user choices on
     const role = read("agents/piw-" + agent + ".md");
     if (agent === "implementer") assert.match(role, /commit.*coordinating session.*merging and pushing/);
     assert.match(role, /model: jev\/auto\ninherit_context: false\nskills: true\nextensions: true/);
-    assert.match(role, agent === "reviewer" ? /run_in_background: false\nisolation: off/ : /isolation: worktree/);
+    assert.match(role, agent === "reviewer" ? /^isolation: off$/m : /^isolation: worktree$/m);
+    if (agent === "reviewer") assert.doesNotMatch(role, /^run_in_background:/m);
   }
   const loader = "extensions/piw-tintin.js";
   assert.match(read(loader), /export \{ default \} from .*tintin\.mjs/);
@@ -67,7 +68,8 @@ test("both unmodified roles gain independent guidance for testing competing rule
     assert.match(current, expected);
     assert.match(current, /each final output independently.*groups combine.*fallback favours the opposite outcome.*boundary values/);
     assert.match(current, /group order.*overall order.*both outcomes.*same answer.*individually valid.*formatting limit/);
-    const v016 = current.replace("exclude_extensions: builtin:mcp\n", "");
+    const foreground = current.replace(/^isolation: off$/m, "run_in_background: false\nisolation: off");
+    const v016 = foreground.replace("exclude_extensions: builtin:mcp\n", "");
     const v015 = v016
       .replace("ext:piw-tintin/piw_diff", "bash")
       .replace(/Use piw_diff .*?pending edits only\. /, "Use bash only for read-only file and Git inspection. ")
@@ -79,7 +81,7 @@ test("both unmodified roles gain independent guidance for testing competing rule
       .replace("Report which assertion distinguishes the outcomes or, if no assertion would fail,", "If no assertion would fail,");
     const original = previous.replace(addition, "");
     const releases = [original, previous, lastRelease];
-    if (role === "reviewer") releases.push(v015, v016);
+    if (role === "reviewer") releases.push(v015, v016, foreground);
     assert.equal(new Set([...releases, current]).size, releases.length + 1);
     for (const stock of releases) {
       writeFileSync(file, stock + "Personal instructions");

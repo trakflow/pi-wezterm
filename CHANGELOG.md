@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.17 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.17/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- The stock Tintin reviewer now honours the foreground or background setting on each Agent call. Customised reviewer files are preserved.
+- `piw activity` keeps late results with the request that launched the reviewers, even if you send follow-ups while they work. Results leave the report with their original request after five newer requests.
+- The [independent review walkthrough](docs/coding-examples.md#ask-for-two-independent-reviews) shows how to check running reviewers and find their timing after they finish.
+
 ## v0.1.16 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.16/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.

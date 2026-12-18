@@ -39,7 +39,6 @@ cp "$app/pi-instructions.md" profile/AGENTS.md
 # in this temporary directory so the test never touches a project checkout.
 for role in piw-implementer piw-reviewer; do
     sed -e 's|^model: .*|model: localqueue/fixture|' -e 's|^isolation: .*|isolation: off|' \
-        -e 's|^run_in_background: .*|run_in_background: true|' \
         "$installed/agents/$role.md" > "profile/agents/$role.md"
     grep -qx 'model: localqueue/fixture' "profile/agents/$role.md"
 done

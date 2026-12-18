@@ -97,6 +97,41 @@ class Activity(unittest.TestCase):
             self.assertIn("Reviewer timing: unknown", latest)
             self.assertNotIn("private", latest)
 
+    def test_late_reviews_stay_with_the_request_that_launched_them(self):
+        def record(ident, status):
+            return {"customType": "subagents:record",
+                    "data": {"type": "piw-reviewer", "id": ident, "status": status,
+                             "startedAt": 100, "completedAt": 200}}
+
+        self.write(message("user"), message("assistant", content=[
+            call("Agent", "a", "private"), call("Agent", "b", "private")]))
+        for ident in ("a", "b"):
+            self.write(message("toolResult", toolName="Agent",
+                               details={"status": "background", "agentId": ident}),
+                       record(ident, "running"))
+        for _ in range(4):
+            self.write(message("user"))
+        self.write(record("a", "completed"))
+        self.assertIn("1 piw-reviewer completed, 1 piw-reviewer running",
+                      self.read().split("Earlier request (-4)")[1])
+        self.write(message("user"), record("b", "completed"), record("a", "completed"))
+        text = self.read()
+        self.assertNotIn("piw-reviewer", text)
+        self.assertNotIn("Reviewer timing", text)
+        self.assertEqual(text.count("Recorded workers: none"), 5)
+
+    def test_background_dispatch_can_precede_the_first_worker_record(self):
+        self.write(message("user"), message("assistant", content=[call("Agent", "a", "private")]),
+                   message("toolResult", toolName="Agent", isError=False,
+                           details={"status": "background", "agentId": "private-id"}),
+                   message("user"),
+                   {"customType": "subagents:record",
+                    "data": {"id": "private-id", "type": "piw-reviewer", "status": "completed"}})
+        text = self.read()
+        self.assertIn("Agent calls: 1 | Recorded workers: 1 piw-reviewer completed", text)
+        self.assertIn("Agent calls: 0 | Recorded workers: none", text)
+        self.assertNotIn("private", text)
+
     def test_limits_history_and_rejects_control_sequences(self):
         self.write(message("user",content="first"),
                    message("assistant",content=[call("Agent","1","")]))

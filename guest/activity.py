@@ -38,6 +38,10 @@ def reviewer_timing(intervals):
 
 def timeline(path):
     recent = deque(maxlen=5)
+    # Remember only the request number for older workers. A late completion
+    # must not move to a newer request when its original turn leaves the deque.
+    worker_requests = {}
+    request_number = 0
     pending = {}
     current = None
     skipped = 0
@@ -54,7 +58,11 @@ def timeline(path):
                 data = row.get("data")
                 if not isinstance(data, dict) or not isinstance(data.get("id"), str):
                     continue
-                owner = next((turn for turn in recent if data["id"] in turn["workers"]), current)
+                origin = worker_requests.setdefault(data["id"], request_number)
+                age = request_number - origin
+                if age >= len(recent):
+                    continue
+                owner = recent[-1 - age]
                 role = data.get("type")
                 role = role if role in ("piw-implementer", "piw-reviewer") else "other worker"
                 status = data.get("status")
@@ -69,6 +77,7 @@ def timeline(path):
             message = row["message"]
             role = message.get("role")
             if role == "user":
+                request_number += 1
                 current = dict(expanded=requested(message), skills=[], workers={}, reviews={}, calls=Counter(), steps=[])
                 recent.append(current)
                 pending.clear()
@@ -87,6 +96,12 @@ def timeline(path):
                         match = SKILL.fullmatch(str(args.get("path", "")))
                         if match:
                             pending[part["id"]] = match[1]
+            elif current and role == "toolResult" and message.get("toolName") == "Agent":
+                details = message.get("details")
+                if isinstance(details, dict) and details.get("status") == "background" and not message.get("isError"):
+                    worker_id = details.get("agentId")
+                    if isinstance(worker_id, str) and worker_id:
+                        worker_requests.setdefault(worker_id, request_number)
             elif current and role == "toolResult" and message.get("toolName") == "read":
                 call_id = message.get("toolCallId")
                 skill = pending.pop(call_id, None) if isinstance(call_id, str) else None
