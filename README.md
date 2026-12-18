@@ -2,7 +2,7 @@
 
 **Write code with [Pi](https://pi.dev/), run tests in Bash and open the same files in VS Code.** [WezTerm](https://wezterm.org/) puts Pi, Bash and PowerShell in one Windows terminal. Each project gets its own local Linux sandbox.
 
-[**Download for Windows**](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Quick start](#quick-start) · [Fix a failing test](#fix-a-failing-test) · [Coding examples](docs/coding-examples.md) · [Daily Skills](#daily-skills) · [Keyboard shortcuts](#keyboard-shortcuts) · [Field guide](docs/guide.md) · [Release notes](CHANGELOG.md)
+[**Download for Windows**](https://github.com/trakflow/pi-wezterm/releases/latest/download/Pi-WezTerm-Windows.zip) · [Quick start](#quick-start) · [Fix a failing test](#fix-a-failing-test) · [Model routing](#how-pi-picks-a-model) · [Code Mode](#code-mode) · [MCP tools](#connect-your-tools) · [Coding examples](docs/coding-examples.md) · [Daily Skills](#daily-skills) · [Keyboard shortcuts](#keyboard-shortcuts) · [Field guide](docs/guide.md) · [Release notes](CHANGELOG.md)
 
 ## The mission
 
@@ -81,6 +81,8 @@ Suppose you’re fixing pagination while a second session adds a CSV writer. The
 
 Make the first Git commit before opening a second writer. Outside Git, writers share the folder. Worktrees in one sandbox also share ports, databases and credentials. [Try two independent changes](docs/coding-examples.md#make-two-changes-in-parallel) · [Worktrees and review tabs](docs/guide.md#two-writers-or-a-shared-review)
 
+**mise** pins the runtimes used by your project and its workers. [Python and .NET in one checkout](docs/guide.md#python-and-net-in-one-checkout)
+
 ### Your Windows editor on the live checkout
 
 **Ctrl+Alt+E** opens the focused directory over VS Code Remote SSH and reuses a connected project window. In Bash, `cd` into a subfolder first to open just that folder. **Ctrl+click** a file path in Pi to open the file, or a URL to open your browser.
@@ -89,13 +91,69 @@ Select text in Pi to copy it to Windows. Right-click to paste. For a screenshot 
 
 The [terminal configuration](app/appearance.lua) pairs Nightfox with 19 pt JetBrains Mono, a steady bar cursor and 6 px of padding. PowerShell and Bash get Starship prompts, zoxide for jumping between folders and fzf for fuzzy searches.
 
-### Model choice, context and toolchains
+## How Pi picks a model
 
-[Radius](https://radius.earendil.com/) gives Pi access to models through one account. The [router](guest/router.js) checks image support and available context before **Jev** selects a model for each request. The tab bar shows **Jev → model name**. Use `/model` to choose manually. Automatic routing excludes `recursive/flint` and temporarily avoids a model after Pi reports a timeout.
+Pi starts in **`jev/auto`**. You can ask “Why does page 1 return `[30]`?” and then “Redesign pagination so concurrent inserts can’t skip items” in the same tab. Pi can use a different model for each request.
 
-**Code Mode** lets Pi combine tool calls in JavaScript. Ask it to [summarise a large test report](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) so the conversation only needs the failing tests and relevant source lines.
+[**Radius**](https://radius.earendil.com/) gives Pi access to multiple models through one account. Automatic routing needs **Jev** and at least two compatible chat models enabled. Jev’s decision and the selected model’s response use the same Radius key. Each call can incur charges.
 
-**mise** pins the runtimes used by your project and its workers. [Python and .NET in one checkout](docs/guide.md#python-and-net-in-one-checkout) · [Routing and Code Mode](docs/guide.md#routing-and-code-mode)
+1. **The [router](guest/router.js) builds a shortlist inside the sandbox.** It checks the Radius catalogue, estimates how much conversation history must fit and leaves room for the answer. If you attach a screenshot, only models that accept images qualify. Automatic routing skips `recursive/flint`. On a retry, it sets aside a model that timed out or hit a rate limit for one minute.
+2. **Jev picks from that shortlist.** Jev is a classifier served by Radius. The router asks it to choose the most economical model capable of the task, favouring stronger reasoning for complex changes and continuity after tool calls. If the context and retry checks leave one model, the router skips the Jev call.
+3. **The selected model does the work.** It receives Pi’s conversation context and can call tools. The WezTerm bar shows **Jev → model name**. Pi can route again after a tool call or on a retry. Tintin workers get their own routing decisions.
+
+**What goes to Jev?** For model selection, the router sends up to 8,000 characters of your latest message, a size estimate, whether images are present and a few details such as the previous model and last tool name. It leaves out the images themselves, system instructions and raw tool results. Text you paste into the prompt can still reach Jev.
+
+- **In Pi**, use `/model` to pick a model yourself or return to `jev/auto`. Use `/session` to inspect usage. If the conversation grows too large, `/compact` summarises earlier messages.
+- **In PowerShell**, run `piw doctor pager` to list eligible models. The router refreshes the catalogue on the first automatic request and again on the next request after 24 hours. [Routing settings and retries](docs/guide.md#routing-and-code-mode)
+
+## Code Mode
+
+**Code Mode** is enabled alongside Pi’s regular tools. Describe the result you want in plain English. Pi can write and run a short JavaScript program that calls tools and filters the results inside the sandbox. A test run can produce thousands of lines while only the failures take up space in the model’s context.
+
+Try it with the [pagination example](#fix-a-failing-test). In **sandbox Bash**, save Node’s test report in TAP format. The command writes the results to a file, so the terminal stays quiet even when a test fails.
+
+```bash
+node --test --test-reporter=tap page.test.mjs > /tmp/pager.tap 2>&1
+```
+
+Then ask the **Pi writer** in the same project.
+
+```text
+Use Code Mode and tools.read to inspect /tmp/pager.tap. Tell me how many
+tests passed and failed. Check that the totals match the planned test count.
+For each failure, show the first file and line number. Flag incomplete
+output and leave the raw log out of the conversation.
+```
+
+Before the fix, expect one failure. After the fix, rerun the Bash command to refresh the file and expect three passes. [Try it on a larger test run](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation)
+
+## Connect your tools
+
+**MCP (Model Context Protocol)** lets Pi call tools provided by other services. For example, Microsoft Learn can fetch documentation, and Code Mode can filter the results before they enter the conversation. Use a **Pi writer** for these requests. Review tabs and the default Tintin reviewers are limited to inspection tools.
+
+Each project has its own connections, shared by its Pi tabs. Run the setup commands in **PowerShell**, replacing `pager` with your project name.
+
+| Connection | How to enable it | What to ask Pi |
+| --- | --- | --- |
+| Microsoft Learn | Enabled by default | “Use Microsoft Learn to find a C# example of cancelling an HTTP request. Cite the API docs.” |
+| Radius web search | Uses the project’s Radius key. An admin must [enable web search](https://radius.earendil.com/o/-/web-search) for the organisation | “Use `web_search` with provider `radius` only to find the Node.js test reporter docs.” |
+| Brave Search | `piw brave` tests and saves a shared key for new projects. Link an existing project with `piw mcp pager -Brave` | “Use `web_search` with provider `brave` only to find recent posts on testing cursor pagination.” |
+| Read-only GitHub MCP | Run `piw mcp pager -GitHub` and enter a read-only token scoped to the repositories you need | “Use GitHub MCP to read issue 42 in OWNER/REPO and turn its acceptance criteria into test cases.” |
+
+**Check a connection.** Run `piw mcp pager` to add missing presets and list connections. After changes, run `/reload` in each open Pi tab, then `/mcp` to inspect the tools. Try a lookup to verify access. For GitHub, substitute your repository and issue number.
+
+### How Jev chooses a search provider
+
+Choosing a search engine is separate from choosing the chat model. Ask Pi to “use `web_search` to find recent Node.js test runner changes and link the sources.” In the default `auto` mode, [`web_search`](guest/search.js) sends the query to Jev when both engines are available. Its instructions favour Radius for technical references and Brave for recent news or independent sources. With one available engine, Pi uses it directly.
+
+On a recognised credit, quota or rate limit, automatic search can try the other engine once. Both can receive the query, so use public terms only. A 401 or 403 stops the search. Pinning the provider to `radius` or `brave` disables switching. Brave supplies search results only. If Radius inference is unavailable, Brave cannot keep the chat running.
+
+**Git access is separate.** For Git and the GitHub CLI, run `piw github login` once on Windows and `piw github connect pager` for each sandbox that needs the account.
+
+> [!NOTE]
+> Every process in a connected sandbox can use the permissions you grant. Keep tokens out of prompts and project files. The [writer instructions](guest/pi-instructions.md) allow Pi to commit, merge and push requested changes. Say **“keep this local”** when you want the work to stay in the sandbox.
+
+[MCP setup](docs/guide.md#mcp-connections-and-trakflow-daily-skills) · [Search, quotas and fallback](docs/guide.md#how-pi-searches) · [GitHub access](docs/guide.md#use-github-from-pi)
 
 ## Daily Skills
 
@@ -156,20 +214,6 @@ piw activity pager   # See recent skills, tool calls and workers for Pi 1
 **Closing the whole window** preserves its layout. Run `piw` and choose **Restore last tabs** to bring back the projects, folders, splits and focused pane.
 
 **After a restart**, the sign-in shortcut reopens eligible projects. Pi loads the last saved conversation if the old process is gone. Work pauses while the PC is off. Unsaved drafts and running commands can be lost. [Recovery and backups](docs/guide.md#back-up-and-restore-a-project)
-
-## Connect your tools
-
-| Integration | How to use it |
-| --- | --- |
-| Microsoft Learn MCP | Ask Pi to look up a Microsoft API or find a code example. Available by default |
-| Radius and Brave Search | Enable Radius search for your organisation. Use `piw brave` to save a Brave key and `piw mcp pager -Brave` to link an existing project. Jev can choose between configured providers |
-| Read-only GitHub MCP | Run `piw mcp pager -GitHub` to provide a scoped read token |
-| Git and GitHub CLI | Run `piw github login` once on Windows and `piw github connect pager` for each sandbox that needs the account |
-
-> [!NOTE]
-> Every process in a connected sandbox can use the permissions you grant. The [writer instructions](guest/pi-instructions.md) allow Pi to commit, merge and push requested changes. Say **“keep this local”** when you want the work to stay in the sandbox.
-
-[Search, quotas and fallback](docs/guide.md#how-pi-searches) · [GitHub access](docs/guide.md#use-github-from-pi)
 
 ## Keep it current
 
