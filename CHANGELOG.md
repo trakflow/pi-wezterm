@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.9 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.9/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The [Code Mode example](README.md#code-mode) asks Pi to check Node’s final test counts and duration against the TAP plan. For a failure, Pi follows the stack trace to the assertion. In the pagination example the test starts on line 5 and fails on line 6.
+- The [coding guide](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) shows how to simulate an interrupted run. All 31 test results remain in the copy, but the missing summary tells Pi the report is incomplete.
+- The [model routing guide](README.md#how-pi-picks-a-model) explains how to inspect Jev and chat model usage with `/session` and what to expect when you run `/compact` in a short conversation.
+
 ## v0.1.8 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.8/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

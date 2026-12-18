@@ -103,7 +103,7 @@ Pi starts in **`jev/auto`**. On a disposable copy of the failing example, ask �
 
 **What goes to Jev?** For model selection, the router sends up to 8,000 characters of your latest message, a size estimate, whether images are present and a few details such as the previous model and last tool name. It leaves out the images themselves, system instructions and raw tool results. Text you paste into the prompt can still reach Jev.
 
-- **In Pi**, use `/model` to pick a model yourself or return to `jev/auto`. Use `/session` to inspect usage. If the conversation grows too large, `/compact` summarises earlier messages.
+- **In Pi**, use `/model` to pick a model yourself or return to `jev/auto`. Use `/session` to see usage for Jev and the chat models. In a long conversation, `/compact` summarises older messages while keeping recent ones. If Pi says “Nothing to compact (session too small)”, you can keep working.
 - **In PowerShell**, run `piw doctor pager` to list eligible models. The router refreshes the catalogue on the first automatic request and again on the next request after 24 hours. [Routing settings and retries](docs/guide.md#routing-and-code-mode)
 
 ## Code Mode
@@ -119,13 +119,14 @@ node --test --test-reporter=tap page.test.mjs > /tmp/pager.tap 2>&1
 Then ask the **Pi writer** in the same project.
 
 ```text
-Use Code Mode and tools.read to inspect /tmp/pager.tap. Tell me how many
-tests passed and failed. Check that the totals match the planned test count.
-For each failure, show the first file and line number. Flag incomplete
-output and leave the raw log out of the conversation.
+Use Code Mode and tools.read to read /tmp/pager.tap from disk. Check the
+1..N plan and Node’s final # tests, # pass, # fail and # duration_ms lines.
+If any are missing or the counts disagree, report incomplete output and
+explain why. Otherwise give the pass and fail totals. For each failure,
+cite the first project file and line in the stack trace. Skip the raw log.
 ```
 
-Before the fix, expect one failure. After the fix, rerun the Bash command to refresh the file and expect three passes. [Try it on a larger test run](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation)
+Before the fix, expect one failure. In the original example the test starts on line 5 and the assertion fails on line 6. After the fix, rerun the Bash command to refresh the file and expect three passes. [Try a larger run and a truncated report](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation)
 
 ## Connect your tools
 

@@ -228,10 +228,20 @@ node --test --test-reporter=tap tests/search.test.mjs tests/editor.test.mjs > /t
 Then ask **Pi** to reduce the output before it enters the conversation.
 
 ```text
-Use Code Mode and its tools.read function to inspect /tmp/harness.tap.
-Read in chunks if needed. Check the TAP plan and final summary before
-reporting pass and fail counts. For each failure, give the test name and
-first relevant source location. Flag incomplete output. Skip the raw log.
+Use Code Mode and tools.read to read /tmp/harness.tap from disk in chunks
+if needed. Check the 1..N plan and Node’s final # tests, # pass, # fail
+and # duration_ms lines. If any are missing or the counts disagree, report
+incomplete output and explain why. Otherwise give the pass and fail totals.
+For each failure, give the test name and the first project file and line
+in the stack trace. Skip the raw log.
 ```
 
-Code Mode can use Pi’s `tools.read` to inspect a file. Importing Node’s `node:fs` inside the Code Mode script fails. For this checkout, the reported total should match the tests you ran in Bash. Use the same approach on a long CI log by [copying it into the sandbox](guide.md#shortcuts) and substituting the pasted Linux path.
+After integration, expect **31 passes**. To simulate an interrupted run, make a copy that ends just before Node’s pass count.
+
+```bash
+sed '/^# pass /,$d' /tmp/harness.tap > /tmp/partial.tap
+```
+
+Repeat the prompt with `/tmp/partial.tap`. Pi should flag the missing summary even though all 31 test results and the plan are present. The plan tells you how many tests to expect. It can survive a cut that removes the final counts.
+
+These checks apply to the Node reports in this walkthrough. For a different CI log, [copy it into the sandbox](guide.md#shortcuts) and tell Pi what marks a completed run. Use Pi’s `tools.read` to inspect files in Code Mode. Importing Node’s `node:fs` inside the script fails.
