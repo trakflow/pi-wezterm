@@ -333,6 +333,7 @@ test("delegation guidance requires Agent and the parent keeps its existing searc
   assert.match(prompt, /small fixes and tightly coupled work local.*explicit instructions.*capacity/);
   assert.match(prompt, /Respect turn budgets.*omit max_turns for implementers.*commit and report.*saved branch and test evidence/);
   assert.match(prompt, /Before sending.*Agent calls.*requested worker count.*one call per assignment.*same batch/);
+  assert.match(prompt, /parallel reviews.*run_in_background.*same batch.*piw_diff.*HEAD/);
   assert.match(prompt, /Queued workers start from HEAD.*promised base.*dispatch in batches/);
   assert.match(prompt, /steer_subagent only once a worker is running.*Never repeat an accepted message/);
   assert.match(prompt, /repository instructions, skill paths, owned files and acceptance checks.*comparison base/);

@@ -78,7 +78,8 @@ The test fails. Page 1 returns `[30]` instead of `[10, 20]`. Click back into the
 ```text
 Fix page.mjs so page numbers start at 1. Keep the existing assertion.
 Add tests for the last partial page and a page past the end.
-Run node --test page.test.mjs and show the fix with a file:line reference.
+Run node --test page.test.mjs. Use nl -ba page.mjs after editing and
+cite the line with the corrected calculation.
 Leave the edits uncommitted and keep this local.
 ```
 

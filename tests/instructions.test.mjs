@@ -22,6 +22,8 @@ test("new sandboxes get guidance once and doctor checks without modifying it", t
     assert.ok(text.includes(word), word);
   }
   assert.match(text, /Choose relevant skills independently.*limits on delegation/);
+  assert.match(text, /Before reporting Git state.*git status --short --branch.*earlier turn/);
+  assert.match(text, /Before citing.*numbered source.*after the last edit.*omit.*unverified/i);
   assert.match(text, /With `improve`.*arithmetic mean.*sum of all runs divided by their count.*candidate mean from the baseline mean before rounding.*median separately/);
   assert.match(text, /With `solve`.*small, reversible trial.*disprove.*ambiguous/);
   assert.match(text, /With `guide`.*wait.*choice.*`challenge`.*same example/);

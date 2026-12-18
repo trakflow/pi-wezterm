@@ -25,6 +25,17 @@ def requested(message):
             return match[1]
 
 
+def reviewer_timing(intervals):
+    """Compare completed Tintin lifetimes, independent of record arrival order."""
+    for start, end in intervals:
+        if type(start) is not int or type(end) is not int or not 0 <= start < end:
+            return "unknown"
+    ordered = sorted(intervals)
+    if any(start < previous_end for (_, previous_end), (start, _) in zip(ordered, ordered[1:])):
+        return "overlapping"
+    return "sequential"
+
+
 def timeline(path):
     recent = deque(maxlen=5)
     pending = {}
@@ -49,12 +60,16 @@ def timeline(path):
                 status = data.get("status")
                 status = status if isinstance(status, str) and status in STATES else "unknown"
                 owner["workers"][data["id"]] = role + " " + status
+                if role == "piw-reviewer" and status == "completed":
+                    owner["reviews"][data["id"]] = (data.get("startedAt"), data.get("completedAt"))
+                else:
+                    owner["reviews"].pop(data["id"], None)
             if row.get("type") != "message" or not isinstance(row.get("message"), dict):
                 continue
             message = row["message"]
             role = message.get("role")
             if role == "user":
-                current = dict(expanded=requested(message), skills=[], workers={}, calls=Counter(), steps=[])
+                current = dict(expanded=requested(message), skills=[], workers={}, reviews={}, calls=Counter(), steps=[])
                 recent.append(current)
                 pending.clear()
             elif current and role == "assistant":
@@ -95,6 +110,8 @@ def report(folder, number):
         workers = Counter(turn["workers"].values())
         summary = ", ".join(f"{count} {state}" for state, count in sorted(workers.items()))
         lines.append(f"  Tintin Agent calls: {turn['calls']['Agent']} | Recorded workers: " + (summary or "none"))
+        if len(turn["reviews"]) >= 2:
+            lines.append("  Reviewer timing: " + reviewer_timing(turn["reviews"].values()))
         steps = " > ".join(turn["steps"]) or "none"
         if sum(turn["calls"].values()) > len(turn["steps"]):
             steps += " > ..."

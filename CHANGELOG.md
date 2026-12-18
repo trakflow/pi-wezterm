@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.16 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.16/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- `piw activity` now shows whether completed Tintin reviews overlapped, ran sequentially or lacked reliable timing data.
+- The [independent review example](docs/coding-examples.md#ask-for-two-independent-reviews) asks Pi to launch both reviewers together in the background. Each reviewer checks the revision with `piw_diff` and finds the relevant assertions independently.
+- Pi’s writer guidance and the [coding examples](docs/coding-examples.md#make-two-changes-in-parallel) now ask writers to check the current Git state and verify line references after editing.
+
 ## v0.1.15 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.15/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.

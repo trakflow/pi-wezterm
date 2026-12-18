@@ -77,6 +77,26 @@ class Activity(unittest.TestCase):
         self.assertIn("Skipped 1", text)
         self.assertNotIn("private", text)
 
+    def test_completed_reviewer_counts_do_not_prove_overlap(self):
+        def record(ident, start, end, role="piw-reviewer"):
+            return {"type": "custom", "customType": "subagents:record",
+                    "data": {"id": ident, "type": role, "status": "completed",
+                             "startedAt": start, "completedAt": end, "result": "private"}}
+
+        self.write(message("user"), record("b", 150, 180), record("b", 150, 180),
+                   record("writer", 100, 200, "piw-implementer"))
+        self.assertNotIn("Reviewer timing", self.read())
+        self.write(record("a", 100, 200))
+        self.assertIn("Reviewer timing: overlapping", self.read())
+        self.write(message("user"), record("c", 100, 150), record("d", 150, 250))
+        self.assertIn("Reviewer timing: sequential", self.read())
+        for index, bad in enumerate(("private", None, True, 350, 400)):
+            self.write(message("user"), record(f"e{index}", 100, 200),
+                       record(f"f{index}", bad, 350))
+            latest = self.read().split("Earlier request")[0]
+            self.assertIn("Reviewer timing: unknown", latest)
+            self.assertNotIn("private", latest)
+
     def test_limits_history_and_rejects_control_sequences(self):
         self.write(message("user",content="first"),
                    message("assistant",content=[call("Agent","1","")]))

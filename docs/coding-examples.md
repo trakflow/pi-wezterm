@@ -23,10 +23,12 @@ Expect **29 passing tests**. The tag initially gives you a detached HEAD. The se
 In **Pi**, trace a real decision before making a change.
 
 ```text
-Read guest/search.js and tests/search.test.mjs. Trace an automatic search
+Check git status --short --branch in this checkout. Read guest/search.js,
+guest/radius.js and tests/search.test.mjs. Trace an automatic search
 when Jev picks Brave and Brave returns HTTP 429. Compare it with HTTP 403.
 Distinguish the Jev routing request from a Radius web search. Which calls
-reach Radius in each case? Cite the lines and tests. Leave files unchanged.
+reach Radius in each case? Verify each citation with grep -n or nl -ba.
+Name the relevant tests. Leave files unchanged.
 ```
 
 With both providers available, the automatic search first asks Jev through Radius to choose a provider. If Jev chooses Brave, a 429 can trigger one fallback to Radius web search. A Brave 403 stops the search after the routing decision, without calling Radius web search. **Ctrl+click** a cited path to inspect the branch in VS Code.
@@ -74,6 +76,8 @@ return "HTTP 403 quota exceeded" on the first and succeed on the next.
 Prove that the first search rejects without fallback and the second
 can still pick Brave. Use the existing fixture and check the call order.
 Run node --test tests/search.test.mjs. Leave the patch uncommitted.
+Check git status --short --branch and use nl -ba tests/search.test.mjs
+to cite the lines that prove the rejection and the second provider.
 ```
 
 **Pi 2** · Focus the original Pi pane and press **Ctrl+Alt+N**. The new writer starts at the committed HEAD in its own worktree. It won’t see Pi 1’s pending test.
@@ -85,7 +89,8 @@ a distinct CLI path and socket. The matching window’s CLI exits zero but
 writes "closed" to stderr. The other succeeds. Assert "reused" and the
 exact CLI, socket and file arguments on both attempts, matching window
 first. Use the existing mocks. Run node --test tests/editor.test.mjs.
-Leave the patch uncommitted.
+Leave the patch uncommitted. Check git status --short --branch and use
+nl -ba tests/editor.test.mjs to cite the assertion that proves the order.
 ```
 
 **Check the isolation.** Run `piw sessions harness` in PowerShell. Look for `Branch` and `Changes` on both writers. Each should show a separate branch and `dirty` until the new tests are committed. The launcher reads Git on demand, so rerun the command to refresh it. Open a Bash split from each writer and run these commands in each split.
@@ -124,10 +129,13 @@ For two Tintin reviewers, use a **writer tab**. The writer can delegate and run 
 ```text
 /skill:team Review the changes since v0.1.4. Make exactly two parallel
 Agent calls to read-only Tintin reviewers, one per assignment below.
+Set run_in_background: true for both. Send both in the same batch before
+waiting for either result. Wait for both reviews before summarising.
 As the writer, use Git to get the full commit IDs for v0.1.4 and HEAD
 and give both IDs to each reviewer. Only the reviewers need piw_diff.
-Tell each to call it with the base commit ID and verify HEAD before
-reasoning by inspection. Copy the assigned fault descriptions verbatim.
+They have no shell. Ask each to pass the base ID to piw_diff and compare
+the HEAD in its output with your HEAD. Stop on a mismatch. Copy the
+assigned faults verbatim. Let each reviewer find the lines independently.
 
 1. Search reviewer. Send A and B together. Normally a Brave 403 rejects
    the request and leaves Brave available. Imagine each fault separately
@@ -152,7 +160,7 @@ piw activity harness
 piw activity harness -PiSession 2
 ```
 
-Check Pi 1’s `team` request for **two Agent calls** and **two completed `piw-reviewer` workers**. The search reviewer covers both 403 faults. The editor reviewer covers the sort. Check the counts in `piw activity` even if Pi summarises the results under two headings. The writer runs the tests.
+Check Pi 1’s `team` request for **two Agent calls**, **two completed `piw-reviewer` workers** and **`Reviewer timing: overlapping`**. Two completed reviews can also run sequentially. The search reviewer covers both 403 faults. The editor reviewer covers the sort. The writer runs the tests.
 
 To verify those predictions, send this follow-up to **Pi 1**. Check the first failing assertion because a test can stop before it reaches the line a reviewer cited.
 

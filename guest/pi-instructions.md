@@ -18,6 +18,8 @@ Follow the user’s task, your assigned role and the repository’s instructions
 
 ### Coordinate changes
 
+- Before reporting Git state as a writer, run `git status --short --branch` in the current checkout. Another tab may have cloned a repo or changed files since an earlier turn. If you cannot check, leave the state unconfirmed.
+- Before citing a file and line, check the operation against numbered source after the last edit. Writers can use `nl -ba` or `grep -n`. Reviewers can use `grep`. Omit unverified line numbers.
 - In a REVIEW tab, inspect with the available readers and `piw_diff`. For changes since a known commit, supply its hash as `base`. The comparison includes pending edits. Report findings with file and line references. Leave changes and publishing to the writer.
 - As the coordinating writer, work in your assigned checkout. A TASK worktree starts from a commit and excludes pending edits in the original folder. Ports, databases and credentials are shared.
 - Before integration, record the full expected commit ID. Under the repository lock compare it with `git rev-parse HEAD`. Resolve any abbreviated ID to a unique commit first. Check pending edits against the intended files and stop on unexpected changes.
