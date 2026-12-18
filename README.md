@@ -119,11 +119,20 @@ node --test --test-reporter=tap page.test.mjs > /tmp/pager.tap 2>&1
 Then ask the **Pi writer** in the same project.
 
 ```text
-Use Code Mode and tools.read to read /tmp/pager.tap from disk. Check the
-1..N plan and Node’s final # tests, # pass, # fail and # duration_ms lines.
-If any are missing or the counts disagree, report incomplete output and
-explain why. Otherwise give the pass and fail totals. For each failure,
-cite the first project file and line in the stack trace. Skip the raw log.
+Use one Code Mode call to validate /tmp/pager.tap. No preview calls.
+Inside the script, tools.read({path, offset}) returns text. Start at
+line 1 and follow any “Use offset=N” notices. Keep all log text inside
+the script. Apply trimEnd() to the assembled text before splitting lines.
+
+Require numbered results 1 through N, a matching 1..N plan, matching
+# tests, # pass and # fail counts, and a numeric # duration_ms on the
+last non-empty line.
+If any check fails, return only "Incomplete report" and the reason. Stop.
+Otherwise return pass and fail totals and the name of each failed test.
+For its assertion line, skip the "location:" field (test declaration).
+Search only the indented frames under "stack:" for the first project
+file and line, including file:/// URLs. If the stack is missing, say
+so and keep the totals.
 ```
 
 Before the fix, expect one failure. In the original example the test starts on line 5 and the assertion fails on line 6. After the fix, rerun the Bash command to refresh the file and expect three passes. [Try a larger run and a truncated report](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation)

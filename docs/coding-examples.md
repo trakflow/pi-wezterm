@@ -123,12 +123,18 @@ For two Tintin reviewers, use a **writer tab**. The restricted review tab cannot
 ```text
 /skill:team Review the changes since v0.1.4 with two read-only Tintin
 reviewers in parallel. Give both the base commit ID and current HEAD.
-Ask each to check the comparison with piw_diff before citing assertions.
-Have one check whether the search test catches fallback or cooldown after
-a 403. Have the other check whether the editor test catches a skipped sort
-and proves which CLI and socket were tried first. Ask each to predict the
-first failing assertion for each fault. Report gaps with file and line
-references. Leave the checkout unchanged.
+Have each verify the comparison with piw_diff and inspect the source.
+
+Search reviewer, consider two separate faults on a Brave 403. In one,
+fall back to Radius. In the other, reject the request but incorrectly
+put Brave on cooldown. Keep normal 429 handling intact.
+Editor reviewer, remove the sort in your prediction. Check which CLI
+and socket the new test expects first and how it proves the order.
+
+Pass these exact faults to the reviewers. For each, assume only the new
+test in that file runs. Predict the first failing assertion with its
+file, line and expression, or explain why the test would pass. Keep
+predictions separate from observed results. Leave the checkout unchanged.
 ```
 
 Check the activity from **PowerShell**. The second command inspects Pi 2, assuming you used a fresh project with two writers.
@@ -225,23 +231,59 @@ Use a **writer** with Code Mode. For example, capture a Node test run in Bash fr
 node --test --test-reporter=tap tests/search.test.mjs tests/editor.test.mjs > /tmp/harness.tap 2>&1
 ```
 
-Then ask **Pi** to reduce the output before it enters the conversation.
+For a quick check, use the [README prompt](../README.md#code-mode) with `/tmp/harness.tap`. For repeatable results, give **Pi** the script below. It checks the same flat Node TAP format on every run. Only the summary leaves Code Mode.
 
 ```text
-Use Code Mode and tools.read to read /tmp/harness.tap from disk in chunks
-if needed. Check the 1..N plan and Node’s final # tests, # pass, # fail
-and # duration_ms lines. If any are missing or the counts disagree, report
-incomplete output and explain why. Otherwise give the pass and fail totals.
-For each failure, give the test name and the first project file and line
-in the stack trace. Skip the raw log.
+Run this JavaScript unchanged in one Code Mode call. Return only its JSON.
+
+const path = "/tmp/harness.tap"
+const incomplete = reason => ({ status: "Incomplete report", reason })
+const lines = []
+for (let offset = 1; ; ) {
+  const chunk = await tools.read({ path, offset })
+  if (typeof chunk !== "string") return incomplete("Could not read text")
+  const more = chunk.match(/\n\n\[[^\n]*Use offset=(\d+) to continue\.\]\s*$/)
+  if (!more) {
+    lines.push(...chunk.trimEnd().split(/\r?\n/))
+    break
+  }
+  const part = chunk.slice(0, more.index).split(/\r?\n/)
+  if (offset + part.length !== Number(more[1])) return incomplete("Gap between chunks")
+  lines.push(...part)
+  offset += part.length
+}
+
+if (!/^# duration_ms \d+(\.\d+)?$/.test(lines.at(-1))) return incomplete("Missing final duration")
+const text = lines.join("\n")
+const results = [...text.matchAll(/^(ok|not ok) (\d+) - (.+)$/gm)]
+const n = results.length
+if (!n || results.some((r, i) => Number(r[2]) !== i + 1)) return incomplete("Result numbering")
+const failures = []
+for (const [i, result] of results.entries()) {
+  if (result[1] === "ok") continue
+  const block = text.slice(result.index, results[i + 1]?.index)
+  const stack = block.split("\n  stack:")[1] ?? ""
+  const frame = stack.match(/(?:file:\/\/|[ (])(\/[^()\n]+:\d+):\d+\)?$/m)
+  failures.push({ name: result[3], frame: frame?.[1] ?? null })
+}
+const fail = failures.length
+const pass = n - fail
+for (const expected of ["1.." + n, "# tests " + n, "# pass " + pass, "# fail " + fail]) {
+  if (!lines.includes(expected)) return incomplete("Missing or inconsistent " + expected)
+}
+return { status: "Complete", pass, fail, failures }
 ```
 
-After integration, expect **31 passes**. To simulate an interrupted run, make a copy that ends just before Node’s pass count.
+After integration, expect **31 passes**. In Bash, make two copies to simulate interruptions at different points.
 
 ```bash
 sed '/^# pass /,$d' /tmp/harness.tap > /tmp/partial.tap
+sed '/^# duration_ms /,$d' /tmp/harness.tap > /tmp/no-duration.tap
 ```
 
-Repeat the prompt with `/tmp/partial.tap`. Pi should flag the missing summary even though all 31 test results and the plan are present. The plan tells you how many tests to expect. It can survive a cut that removes the final counts.
+Repeat the script for each copy, changing only `path`. Both should return **Incomplete report**.
+
+- `/tmp/partial.tap` still has all 31 results and the plan. The pass and fail counts are missing.
+- `/tmp/no-duration.tap` has matching counts. Only the final `# duration_ms` line is missing. The indented `duration_ms` values belong to individual tests.
 
 These checks apply to the Node reports in this walkthrough. For a different CI log, [copy it into the sandbox](guide.md#shortcuts) and tell Pi what marks a completed run. Use Pi’s `tools.read` to inspect files in Code Mode. Importing Node’s `node:fs` inside the script fails.

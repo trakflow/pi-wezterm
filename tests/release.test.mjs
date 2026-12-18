@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 
 const root = new URL("../", import.meta.url);
 const read = file => readFileSync(new URL(file, root), "utf8").replaceAll("\r", "");
@@ -23,6 +24,43 @@ test("the README and coding examples each cover the offline skill catalogue exac
   assert.deepEqual(names.sort(), skills);
   const prompts = [...read("docs/coding-examples.md").matchAll(/^\| `\/skill:([a-z-]+)` \| \S/gm)];
   assert.deepEqual(prompts.map(match => match[1]).sort(), skills);
+});
+
+test("the Code Mode example checks the full TAP report before returning totals", async () => {
+  const blocks = [...read("docs/coding-examples.md").matchAll(/^```text\n([\s\S]*?)\n```/gm)];
+  const prompt = blocks.find(([, body]) => body.includes('const path = "/tmp/harness.tap"'))[1];
+  const script = prompt.slice(prompt.indexOf("const path ="));
+  const summarize = runInNewContext("(async tools => {\n" + script + "\n})");
+  const report = [
+    "TAP version 13", "ok 1 - first", "not ok 2 - second",
+    "  ---", "  duration_ms: 1.2", "  location: '/tmp/page.test.mjs:5:1'",
+    "  stack: |-", "    TestContext.<anonymous> (file:///tmp/page.test.mjs:6:10)", "  ...",
+    "1..2", "# tests 2", "# pass 1", "# fail 1", "# duration_ms 15.2", ""
+  ];
+  const readReport = rows => summarize({
+    async read({ path, offset }) {
+      assert.equal(path, "/tmp/harness.tap");
+      if (offset === 1) return rows.slice(0, 7).join("\n") + "\n\n[More lines. Use offset=8 to continue.]";
+      assert.equal(offset, 8);
+      return rows.slice(7).join("\n");
+    }
+  });
+  const result = await readReport(report);
+  assert.equal(result.status, "Complete");
+  assert.equal(result.pass, 1);
+  assert.equal(result.fail, 1);
+  assert.equal(result.failures[0].frame, "/tmp/page.test.mjs:6");
+  for (const broken of [
+    report.slice(0, report.indexOf("# pass 1")),
+    report.slice(0, report.indexOf("# duration_ms 15.2")),
+    report.map(line => line === "# pass 1" ? "# pass 2" : line),
+    report.filter(line => line !== "ok 1 - first")
+  ]) {
+    const summary = await readReport(broken);
+    assert.equal(summary.status, "Incomplete report");
+    assert.ok(summary.reason);
+    assert.ok(!("pass" in summary || "fail" in summary));
+  }
 });
 
 test("links in the README, examples, field guide and release notes resolve inside the package", () => {

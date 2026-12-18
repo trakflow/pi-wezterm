@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.10 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.10/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The [independent review walkthrough](docs/coding-examples.md#ask-for-two-independent-reviews) gives two read-only Tintin reviewers three specific faults. Each reviewer predicts the first failing assertion in the new test. The writer checks those predictions in disposable copies.
+- The [Code Mode guide](docs/coding-examples.md#keep-a-large-failure-log-out-of-the-conversation) includes a reusable script for flat Node TAP reports. It reads large files in chunks and withholds totals if a result, count or final duration is missing. Two examples show how to reproduce interrupted runs.
+- The [README prompt](README.md#code-mode) distinguishes the failed assertion from the test declaration. A regression test runs the guide’s script against complete, truncated and inconsistent reports.
+
 ## v0.1.9 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.9/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
