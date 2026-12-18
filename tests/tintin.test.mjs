@@ -67,14 +67,20 @@ test("both unmodified roles gain independent guidance for testing competing rule
     assert.match(current, expected);
     assert.match(current, /each final output independently.*groups combine.*fallback favours the opposite outcome.*boundary values/);
     assert.match(current, /group order.*overall order.*both outcomes.*same answer.*individually valid.*formatting limit/);
-    const lastRelease = current
+    const v015 = current
+      .replace("ext:piw-tintin/piw_diff", "bash")
+      .replace(/Use piw_diff .*?pending edits only\. /, "Use bash only for read-only file and Git inspection. ")
+      .replace(/Verify each path:line .*?as predictions\. /, "");
+    const lastRelease = v015
       .replace(/Make group order .*?formatting limit\. /, "");
     const previous = lastRelease
       .replace(/Check each final output independently, .*?output formatting\. /, "")
       .replace("Report which assertion distinguishes the outcomes or, if no assertion would fail,", "If no assertion would fail,");
     const original = previous.replace(addition, "");
-    assert.equal(new Set([original, previous, lastRelease, current]).size, 4);
-    for (const stock of [original, previous, lastRelease]) {
+    const releases = [original, previous, lastRelease];
+    if (role === "reviewer") releases.push(v015);
+    assert.equal(new Set([...releases, current]).size, releases.length + 1);
+    for (const stock of releases) {
       writeFileSync(file, stock + "Personal instructions");
       configure(dir);
       assert.equal(readFileSync(file, "utf8"), stock + "Personal instructions");
@@ -92,6 +98,9 @@ test("a stock reviewer upgrades to evidence-based review and custom reviewers st
   const current = readFileSync(file, "utf8");
   assert.match(current, /Do not run project code, tests, probes, setup or installs/);
   assert.match(current, /test command, revision and result.*missing or stale results.*writer any checks/);
+  assert.match(current, /^tools: read, grep, find, ls, ext:piw-tintin\/piw_diff$/m);
+  assert.match(current, /Use piw_diff.*base commit ID.*verify HEAD/);
+  assert.match(current, /Verify each path:line.*numbered grep.*exact assertion.*earlier assertions.*predicted failures/);
   const stock = [
     "---", "name: piw-reviewer",
     'description: "Review one axis of a diff, such as standards or specification. Return findings without editing files."',
@@ -306,6 +315,7 @@ test("delegation guidance requires Agent and the parent keeps its existing searc
   const prompt = handlers.before_agent_start(event).systemPrompt;
   assert.match(prompt, /^Original\n.*piw-implementer.*piw-reviewer.*Jev/);
   assert.match(prompt, /Daily Skills and Tintin are available without a special request/);
+  assert.match(prompt, /combining reviews.*numbered source.*correct inaccurate references.*predicted failures.*command and result/);
   assert.doesNotMatch(prompt, /requested coordination|Use build|Use Daily Skills team/);
   assert.match(prompt, /two or more substantial.*piw-implementer.*background worktrees before you start coding/);
   assert.match(prompt, /new project.*shared setup.*initial commit.*before dispatch/i);
@@ -314,6 +324,7 @@ test("delegation guidance requires Agent and the parent keeps its existing searc
   assert.match(prompt, /worktrees inherit.*committed files/);
   assert.match(prompt, /new Python projects.*checkout-relative \.venv in mise\.toml/);
   assert.match(prompt, /review assignment.*base and tested commit IDs from Git.*pending edits.*exact locked check command and result.*not run.*Omit secrets/);
+  assert.match(prompt, /reviewers read-only source and Git inspection only.*writer runs.*mutations in temporary copies/);
   assert.match(prompt, /cannot see the original request.*acceptance rules in full.*source in the checkout/);
   assert.match(prompt, /After the first commit.*reassess.*before writing.*tests/);
   assert.match(prompt, /small fixes and tightly coupled work local.*explicit instructions.*capacity/);

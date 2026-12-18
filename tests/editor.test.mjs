@@ -15,6 +15,22 @@ test("prefer matching worktree paths to a newer unrelated extension host", () =>
   assert.deepEqual(called, ["/work-tree/client"]);
 });
 
+test("retry a closed preferred window with the other window's CLI and socket", () => {
+  const preferred = { ...editor, cwd: "/work/client" };
+  const other = { cwd: "/elsewhere", cli: "/other/bin/remote-cli/code", socket: "/tmp/vscode-ipc-5678.sock" };
+  const file = uri + "work/client/example.ts";
+  const calls = [];
+  const run = (cli, args, opts) => {
+    const socket = opts.env.VSCODE_IPC_HOOK_CLI;
+    calls.push([cli, socket, args]);
+    return { status: 0, stdout: "", stderr: socket === preferred.socket ? "closed" : "" };
+  };
+  const stat = () => ({ isDirectory: () => true, isFile: () => true });
+  assert.equal(openTarget(uri, file, "42:7", [other, preferred], run, stat), "reused");
+  const args = ["--reuse-window", "--goto", "--file-uri", file + ":42:7"];
+  assert.deepEqual(calls, [[preferred.cli, preferred.socket, args], [other.cli, other.socket, args]]);
+});
+
 test("select only listening VS Code CLI sockets", () => {
   const table = [
     "Num RefCount Protocol Flags Type St Inode Path",

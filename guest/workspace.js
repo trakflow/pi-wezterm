@@ -57,17 +57,19 @@ export function reviewChanges(cwd, base) {
   cwd = root;
   let text = git("status", "--short", "--branch", "--untracked-files=all");
   const diff = (...args) => git("diff", "--no-ext-diff", "--no-textconv", ...args, "--");
-  let head = false;
-  try { head = !!git("rev-parse", "--verify", "--quiet", "HEAD"); } catch (e) { if (e.status !== 1) throw e; }
+  let head;
+  try { head = git("rev-parse", "--verify", "--quiet", "HEAD").trim(); } catch (e) { if (e.status !== 1) throw e; }
+  if (head) text += "HEAD " + head + "\n";
   if (base !== undefined) {
     let commit;
     try {
       // Disambiguate object IDs directly. Even a hexadecimal branch name must
       // never shadow a short commit ID or be treated as an option or path.
       const ids = git("rev-parse", "--disambiguate=" + base.toLowerCase()).trim().split("\n");
-      if (ids.length !== 1 || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(ids[0]) ||
-          git("cat-file", "-t", ids[0]).trim() !== "commit") throw Error();
-      commit = ids[0];
+      if (ids.length !== 1 || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(ids[0])) throw Error();
+      // rev-parse of an annotated release tag returns the tag object itself.
+      // Peel only the validated object ID and require a commit at the end.
+      commit = git("rev-parse", "--verify", ids[0] + "^{commit}").trim();
     } catch { throw Error("Unknown, ambiguous or non-commit base. Supply an unambiguous local commit ID."); }
     text += "\nComparing " + commit + " with the current working tree (including local edits)\n" + diff(commit);
   } else {
@@ -80,6 +82,19 @@ export function reviewChanges(cwd, base) {
     text += "\nUntracked " + JSON.stringify(path) + "\n" + untrackedPreview(resolve(root, path)) + "\n";
   }
   return text.length > 32000 ? text.slice(0, 32000) + "\n[truncated]" : text;
+}
+
+export function registerReviewDiff(pi) {
+  pi.registerTool({
+    name: "piw_diff", label: "Review changes",
+    description: "Show Git status, HEAD, tracked changes and bounded previews of new text files. Set base to a local commit ID to include committed changes since that commit. Defaults to pending edits, including before the first commit.",
+    parameters: { type: "object", properties: {
+      base: { type: "string", pattern: "^[0-9a-fA-F]{7,64}$", description: "Unique local commit or annotated tag hash, full or abbreviated." },
+    }, additionalProperties: false },
+    async execute(_id, { base }, _signal, _update, ctx) {
+      return result(reviewChanges(ctx.cwd, base));
+    },
+  });
 }
 
 export function registerWorkspace(pi, emit, env = process.env) {
@@ -146,16 +161,7 @@ export function registerWorkspace(pi, emit, env = process.env) {
     pi.on("tool_call", event => {
       if (!readers.includes(event.toolName)) return { block: true, reason: "Shared Pi review permits inspection only." };
     });
-    pi.registerTool({
-      name: "piw_diff", label: "Review changes",
-      description: "Show Git status, tracked changes and bounded previews of new text files. Set base to a local commit ID to include committed changes since that commit. Defaults to pending edits, including before the first commit.",
-      parameters: { type: "object", properties: {
-        base: { type: "string", pattern: "^[0-9a-fA-F]{7,64}$", description: "Unique local commit hash or abbreviated hash." },
-      }, additionalProperties: false },
-      async execute(_id, { base }, _signal, _update, ctx) {
-        return result(reviewChanges(ctx.cwd, base));
-      },
-    });
+    registerReviewDiff(pi);
     return;
   }
   if (managed) {

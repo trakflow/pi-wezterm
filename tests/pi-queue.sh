@@ -137,6 +137,15 @@ for f in Path("sessions").rglob("*.jsonl"):
     rows = [json.loads(line) for line in f.read_text().splitlines()]
     messages = [row["message"] for row in rows if "message" in row]
     histories.append([m["content"][0]["text"] for m in messages if m["role"] == "user"])
+    if histories[-1][:1] == ["RUN_BRAVO"]:
+        # Pi records the actual tool list and later updates in system messages.
+        tools = set()
+        for m in messages:
+            if m["role"] == "system":
+                tools.difference_update(t["name"] for t in m.get("toolsRemoved", []))
+                tools.update(t["name"] for t in m.get("toolsAdded", []))
+            if m["role"] == "assistant":
+                assert tools == {"read", "grep", "find", "ls", "piw_diff"}, tools
     results.extend(m["isError"] for m in messages
                    if m["role"] == "toolResult" and m.get("toolName") == "steer_subagent")
 assert results == [True, False], results
@@ -147,4 +156,5 @@ print("OK coordinator sees that the queued job is already assigned")
 for role in ("implementer", "reviewer"):
     assert Path(role + "-guidance").is_file(), "Missing guidance in real " + role + " prompt"
 print("OK both Tintin roles received independent test guidance")
+print("OK reviewer has only file inspection and piw_diff")
 PY

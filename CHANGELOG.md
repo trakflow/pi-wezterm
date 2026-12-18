@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.6 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.6/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The stock Tintin reviewer can use only `read`, `grep`, `find`, `ls` and `piw_diff`. The writer runs tests and experiments. Customised reviewer files keep their existing tool settings.
+- `piw_diff` shows the current commit and accepts an annotated tag’s object ID as a comparison base. Both reviewers can inspect the same changes without Bash.
+- The [independent review walkthrough](docs/coding-examples.md#ask-for-two-independent-reviews) shows how to check citations against numbered source and verify the order in which VS Code sockets were tried.
+- Regression tests cover the reviewer’s actual tool list, returned and thrown HTTP 403 errors from Brave and Radius, and the executable, socket and file arguments used when retrying a closed VS Code window.
+
 ## v0.1.5 — 2026-12-17
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.5/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

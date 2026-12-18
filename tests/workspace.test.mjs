@@ -29,11 +29,15 @@ test("a review covers unborn HEAD, subfolders and bounded new files without foll
   git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "initial");
   assert.match(reviewChanges(dir), /second version/);
   const base = git("rev-parse", "HEAD").toString().trim();
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "tag", "-a", "v1", "-m", "Release");
+  const tag = git("rev-parse", "v1").toString().trim();
+  assert.notEqual(tag, base);
   git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-qam", "next");
   git("branch", base.slice(0, 10), "HEAD");
   assert.doesNotMatch(reviewChanges(dir), /second version/);
-  for (const ref of [base.slice(0, 10), base.toUpperCase()]) {
+  for (const ref of [base.slice(0, 10), base.toUpperCase(), tag, tag.slice(0, 10)]) {
     const comparison = reviewChanges(join(dir, "sub"), ref);
+    assert.ok(comparison.includes("HEAD " + git("rev-parse", "HEAD").toString().trim()));
     assert.ok(comparison.includes("Comparing " + base));
     assert.match(comparison, /-first version/);
     assert.match(comparison, /\+second version/);

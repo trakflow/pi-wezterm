@@ -133,7 +133,18 @@ piw activity harness
 piw activity harness -PiSession 2
 ```
 
-Look for two `piw-reviewer` workers marked complete in Pi 1’s activity. Each reviewer should cite the test it inspected. Check `git status --short` for unexpected changes, then run `node --test tests/search.test.mjs tests/editor.test.mjs` in the **integrated checkout**. With one new test per writer, expect **31 passing tests**.
+Look for two `piw-reviewer` workers marked complete in Pi 1’s activity. Each reviewer should cite the assertion it inspected. Reviewers read the code and predict which assertions would fail. The writer runs the tests.
+
+In **Bash** in the integrated checkout, check the citations against the numbered source, look for unexpected edits and rerun both files.
+
+```bash
+nl -ba tests/search.test.mjs
+nl -ba tests/editor.test.mjs
+git status --short
+node --test tests/search.test.mjs tests/editor.test.mjs
+```
+
+Expect a clean checkout and **31 passing tests**. Check the socket order assertion in particular. Both a premature return on the closed socket and a successful retry can report `"reused"`. The recorded sequence shows whether the CLI tried the preferred socket first and then retried on the other one.
 
 ## Coding prompts for all 25 skills
 

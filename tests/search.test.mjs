@@ -57,13 +57,21 @@ test("thrown quota errors cool down one provider and explicit pins still work", 
   assert.equal((await f.run()).details.provider,"brave");
   assert.equal(f.choices.length,1);
   assert.equal((await f.run("radius")).details.provider,"radius");
-  const denied=fixture("radius",[Error("HTTP 403 rate limit")]);
-  await assert.rejects(denied.run(),/failed/);
-  assert.equal(denied.calls.length,1);
 });
 
 for (const first of ["brave", "radius"]) {
   const second = first === "brave" ? "radius" : "brave";
+  test(first + ": a 403 neither falls back nor cools down the next automatic search", async () => {
+    for (const denial of ["HTTP 403 quota exceeded", Error("HTTP 403 rate limit")]) {
+      const f = fixture(first, [denial]);
+      await assert.rejects(f.run(), /search failed/);
+      assert.deepEqual(f.calls.map(([name]) => name.split("__")[1]), [first]);
+      const { details } = await f.run();
+      assert.deepEqual(details, { selected: first, provider: first, route: "Jev", fallback: false });
+      assert.deepEqual(f.calls.map(([name]) => name.split("__")[1]), [first, first]);
+      assert.equal(f.choices.length, 2);
+    }
+  });
   test(first + ": one Jev decision, one MCP call on success", async () => {
     const f = fixture(first);
     const { details } = await f.run();

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { publish } from "./router.js";
 import { registerSearch } from "./search.js";
+import { registerReviewDiff } from "./workspace.js";
 import { skillContext, planningGuidance } from "./skills.mjs";
 
 const pkg = "@tintinweb/pi-subagents";
@@ -26,12 +27,15 @@ const roles = {
       "6b96cbf32e3591401e765de3437f6913d4e973d0c8d17a4e1843e4aabf500a80",
       "4a4fb7bb76c919310a4d93e820b2a74f44d57e3d3c93c17373e8c187ff0e11c4",
       "164843ed33e752f896c958c3b57120580bd9df1821f9589b5dffa37143d6a098",
+      "f9fa45f2ab94a7d7cec0d150e05cc5e98352a2e350e54caa004d77507a99d494",
     ],
     description: "Review one axis of a diff, such as standards or specification. Return findings without editing files.",
-    options: "run_in_background: false\nisolation: off\ntools: read, grep, find, ls, bash",
-    body: "Review only the requested axis. Use bash only for read-only file and Git inspection. Do not run project code, tests, probes, setup or installs. Compare the writer's test command, revision and result with the diff and tests. Report what that evidence covers and flag missing or stale results. " +
+    // An explicit ext: selector also excludes other extension tools, including Code Mode.
+    options: "run_in_background: false\nisolation: off\ntools: read, grep, find, ls, ext:piw-tintin/piw_diff",
+    body: "Review only the requested axis. Use piw_diff with the supplied base commit ID to inspect changes and verify HEAD. Omit base for pending edits only. Do not run project code, tests, probes, setup or installs. Compare the writer's test command, revision and result with the diff and tests. Report what that evidence covers and flag missing or stale results. " +
       "For requirements review, flag missing acceptance rules instead of inferring them from the implementation. " + outputChecks +
       "Where rules compete, trace the tests with their priority reversed. Report which assertion distinguishes the outcomes or, if no assertion would fail, give the writer a distinguishing input and the expected result from the specification. " +
+      "Verify each path:line against numbered grep results in the reviewed checkout. Cite the exact assertion and check which earlier assertions would still pass. Label predicted failures as predictions. " +
       "Give the writer any checks to run. Cite files and lines. Do not make changes.",
   },
   "piw-implementer": {
@@ -234,7 +238,11 @@ export default function tintin(pi) {
   pi.on("session_start", () => {
     // Tintin builds its own loader. Parent CLI --extension arguments do not
     // populate a child's tool list. The parent already has the search tool.
-    if (!pi.getAllTools().some(t => t.name === "web_search")) registerSearch(pi);
+    const tools = pi.getAllTools();
+    if (!tools.some(t => t.name === "web_search")) {
+      registerSearch(pi);
+      if (!tools.some(t => t.name === "piw_diff")) registerReviewDiff(pi);
+    }
   });
   pi.on("before_agent_start", (event, ctx) => {
     const planning = planningGuidance(event.prompt);
@@ -244,7 +252,7 @@ export default function tintin(pi) {
     if (!pi.getActiveTools().includes("Agent")) return project ? { systemPrompt: prompt } : undefined;
     return { systemPrompt: prompt + "\n" + [
       "Daily Skills and Tintin are available without a special request.",
-      "When combining reviews, use read to check each finding against the relevant source lines. Keep every path:line paired with the specific operation the reviewer cited. Use the displayed source numbers, including blank lines. If the file changed, cite the new location only after verifying the same operation. Flag unresolved locations.",
+      "When combining reviews, verify each path:line against numbered source in the current checkout (nl -ba or grep -n). Match the cited operation, correct inaccurate references and flag unresolved locations. Separate predicted failures from executed checks. Only report a check as run when you have its command and result.",
       "When building a new project, the coordinator prepares shared setup first. If allowed, initialise local Git where needed. Inspect mise trust --show, review and trust only the new config, run mise lock to create the lock, inspect it, then run mise lock --check and mise install --locked. Include mise.toml and mise.lock in the initial commit before dispatch. Worker worktrees inherit only committed files.",
       "For new Python projects configure an ignored, checkout-relative .venv in mise.toml before locking.",
       "After the first commit, reassess delegation before writing feature tests. Assign independent modules and their tests to separate owners even when they share an entry point. Keep shared files and integration with the coordinator.",
@@ -256,7 +264,7 @@ export default function tintin(pi) {
       "Keep working on unassigned files. Exploration and read-only piw-reviewer checks do not implement features.",
       "Tell early reviewers which components are still in other worktrees. Review the combined behaviour after integration.",
       "Use fresh contexts and omit model overrides for Jev. Pass relevant requirements, repository instructions, skill paths, owned files and acceptance checks. Include the comparison base for review.",
-      "A piw-reviewer cannot see the original request or earlier tests. For requirements review include the relevant acceptance rules in full or cite their source in the checkout. A feature list loses the details. In every review assignment copy the actual base and tested commit IDs from Git, describe pending edits and supply the exact locked check command and result (counts or failures), or say what was not run. Omit secrets. The writer runs any new checks.",
+      "A piw-reviewer cannot see the original request or earlier tests. For requirements review include the relevant acceptance rules in full or cite their source in the checkout. A feature list loses the details. In every review assignment copy the actual base and tested commit IDs from Git, describe pending edits and supply the exact locked check command and result (counts or failures), or say what was not run. Omit secrets. Assign reviewers read-only source and Git inspection only. The writer runs any new checks, including tests and mutations in temporary copies.",
       "The coordinator owns claims, checks returned commits, integrates sequentially with piw_integrate, verifies the combined result and handles any authorised publication. Workers do not delegate further.",
       "Even when working alone, check competing rules before finishing. Recalculate a reviewer's examples and compare both outcomes. Test the integrated public interface. Check the scope of grouped results by making group order disagree with overall order. Combine valid inputs so the result crosses an output representation limit. Verify the exact value and type after parsing the response.",
     ].join(" ") };
