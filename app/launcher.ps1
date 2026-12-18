@@ -36,6 +36,10 @@ param(
 . "$PSScriptRoot\radius.ps1"
 . "$PSScriptRoot\quick.ps1"
 . "$PSScriptRoot\preferences.ps1"
+# Windows PowerShell 5.1 can start in $PSHOME when the inherited path
+# contains brackets. piw.cmd records the literal folder before startup.
+$callerDir = $env:PIW_CALLER_DIR
+$env:PIW_CALLER_DIR = $null
 if ($HostOnly -and $Command -ne 'doctor') { throw 'Use piw doctor -HostOnly.' }
 if ($Command -in 'resume','host','preferences','enable-pi' -and $Name) { throw "Use piw $Command without a project name." }
 if ($PSBoundParameters.ContainsKey('HostPath')) {
@@ -136,7 +140,10 @@ function Get-PiwShell {
 function Start-PiwWindow([string]$Launch) {
     $class = 'PiWezTerm-tabs'
     $action = if ($AtLogon) { 'restore' } elseif ($Name) { 'project' } elseif ($Launch) { $Launch } else { 'picker' }
-    $localDir = if ($HostPath) { $HostPath } elseif ($PWD.ProviderPath -match '^[a-z]:[\\/]') { $PWD.ProviderPath } else { $HOME }
+    $localDir = if ($HostPath) { $HostPath }
+        elseif ($callerDir -match '^[a-z]:[\\/]' -and [IO.Directory]::Exists($callerDir)) { $callerDir }
+        elseif ($PWD.ProviderPath -match '^[a-z]:[\\/]') { $PWD.ProviderPath }
+        else { $HOME }
     $lock = [Threading.Mutex]::new($false, 'Local\PiWezTerm-Window')
     $held = $false
     try {

@@ -25,10 +25,11 @@ In **Pi**, trace a real decision before making a change.
 ```text
 Read guest/search.js and tests/search.test.mjs. Trace an automatic search
 when Jev picks Brave and Brave returns HTTP 429. Compare it with HTTP 403.
-Which calls reach Radius in each case? Cite the lines and tests. Leave files unchanged.
+Distinguish the Jev routing request from a Radius web search. Which calls
+reach Radius in each case? Cite the lines and tests. Leave files unchanged.
 ```
 
-Jev can pick Brave for the first search. With both providers available, a 429 can trigger one fallback to Radius. A 403 stops the search. **Ctrl+click** a cited path to inspect the branch in VS Code.
+With both providers available, the automatic search first asks Jev through Radius to choose a provider. If Jev chooses Brave, a 429 can trigger one fallback to Radius web search. A Brave 403 stops the search after the routing decision, without calling Radius web search. **Ctrl+click** a cited path to inspect the branch in VS Code.
 
 ### Use your own repository
 

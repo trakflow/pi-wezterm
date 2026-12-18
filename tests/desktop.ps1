@@ -35,6 +35,23 @@ try {
     try { & $entry setup demo -NoOpen; throw 'Unexpected guest setup' }
     catch { if ($_.Exception.Message -notmatch 'enable-pi') { throw } }
     Write-Output 'OK Windows-only install, startup and doctor without a guest'
+    # Use the real cmd -> Windows PowerShell entry point. Capture its request
+    # in this disposable installation without raising a user's terminal.
+    $folder = Join-Path $work ('Space & [Local] #42 !piw! ' + [char]960)
+    [void][IO.Directory]::CreateDirectory($folder)
+    Add-Content -LiteralPath "$Root\app\quick.ps1" -Value "`r`nfunction Show-PiwWindow { return `$true }"
+    Push-Location -LiteralPath $folder
+    try {
+        & "$Root\app\piw.cmd" host
+        if ($LASTEXITCODE) { throw 'piw.cmd host failed.' }
+        $requests = @(Get-ChildItem -LiteralPath "$Root\requests" -Filter '*.json')
+        if ($requests.Count -ne 1) { throw 'Expected one host request.' }
+        $request = [IO.File]::ReadAllText($requests[0].FullName) | ConvertFrom-Json
+        if ($request.action -ne 'host' -or $request.dir -cne $folder) {
+            throw "piw host lost the literal caller directory. Opened $($request.dir) instead."
+        }
+    } finally { Pop-Location }
+    Write-Output 'OK piw.cmd host preserves a literal Windows working directory'
     & $entry preferences -Start host -Recent off -TabsKey j -FontSize 16 -Padding 3 -Opacity 80 -Prompt off | Out-Null
     try { & $entry preferences -TabsKey f; throw 'Accepted a duplicate shortcut.' }
     catch { if ($_.Exception.Message -notmatch 'different Ctrl') { throw } }

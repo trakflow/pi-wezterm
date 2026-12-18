@@ -161,11 +161,21 @@ end
 local function available(n)
   if n.direction then return available(n.first) and available(n.second) end
   if M.terminal_only then return n.kind=='host' end
-  if n.kind == 'attach' and n.session then
-    local marker=io.open(profiles..'piw-'..n.profile..'.box.sessions/'..n.session..'.archived','rb')
+  if n.kind == 'host' then return true end
+  if box(n.profile) ~= n.box then return false end
+  -- Resolve-PiwSession always starts Pi 1 at /work. Other sessions require
+  -- their own saved directory, which may have changed since the snapshot.
+  if n.kind == 'attach' and n.session and n.session ~= '1' then
+    local record=profiles..'piw-'..n.profile..'.box.sessions/'..n.session
+    local marker=io.open(record..'.archived','rb')
     if marker then marker:close(); return false end
+    local f=io.open(record..'.dir','rb')
+    if not f then return false end
+    local dir=f:read(4097)
+    f:close()
+    return M.valid_dir(dir,'attach') ~= nil
   end
-  return n.kind == 'host' or box(n.profile) == n.box
+  return true
 end
 
 local function project_path(name) return layouts..'sandbox-'..name..'.json' end

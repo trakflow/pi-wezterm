@@ -9,11 +9,14 @@ local function test(launch, initial, expected)
   files['piw-other.box']=id2
   files['piw-demo.box.ready']='ready'
   files['piw-other.box.ready']='ready'
+  files['2.dir']='/piw-trees/pi-2'
+  files['3.dir']='/work'
   local shell={kind='shell',profile='demo',box=id1,dir='/work'}
   local piA={kind='attach',profile='demo',box=id1,dir='/work',session='2'}
   local piB={kind='attach',profile='other',box=id2,dir='/work',session='3'}
   local host={kind='host',dir='C:/tmp'}
-  local tabs=({shell={shell},both={piA,piB,host},windows={host},
+  local missing={kind='attach',profile='demo',box=id1,dir='/work',session='77'}
+  local tabs=({shell={shell},both={piA,piB,host},windows={host},stale={missing,host,piB},
     prior={{kind='host',dir='C:/first',name='Build'},piA,{kind='host',dir='C:/second',name='Tests'}}})[initial]
   if tabs then files['workspace.json']=w.json_encode({id='workspace',version=2,active=1,tabs=tabs}) end
   local function tail(s) return s:match('[^/]+$') end
@@ -59,7 +62,24 @@ local function test(launch, initial, expected)
     return #w.json_parse(files['workspace.json']).tabs
   end
 
-  if launch=='all' then
+  if initial=='stale' then
+    assert(#opened==2 and opened[1]=='host-none' and opened[2]=='attach-other',
+      'automatic restore opened a Pi tab without its session record')
+    files['named-build.json']=w.json_encode({id='workspace',version=2,active=2,tabs={host,missing}})
+    local function unavailable()
+      assert(not layout.open_named(win,'build') and #opened==2,'opened part of an unavailable layout')
+    end
+    unavailable()
+    files['77.dir']=''
+    unavailable()
+    files['77.dir']='relative'
+    unavailable()
+    files['77.dir']='/work'
+    files['77.archived']='archived'
+    unavailable()
+    files['77.archived']=nil
+    assert(layout.open_named(win,'build'),'could not reopen a repaired layout')
+  elseif launch=='all' then
     assert(save()==3 and not layout.has_windows())
     table.remove(ts,3)
     save()
@@ -114,3 +134,4 @@ test('project','both','attach-demo,attach-other')
 test('host','both','host-none,attach-other')
 test('host','prior','host-none,host-none,host-none,host-none,host-none,host-none')
 test('all','both','attach-demo,attach-other,host-none,host-none')
+test('all','stale','host-none,attach-other,host-none,attach-demo')

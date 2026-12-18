@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.14 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.14/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
+
+- `piw host` keeps the caller’s Windows folder even when its name contains square brackets. This works for both the first window and a new tab.
+- Automatic recovery skips a tab if its numbered Pi session has a missing or invalid folder record. Opening a [named layout](docs/windows-terminal.md#save-a-layout) checks every session before adding any tabs.
+- The [coding walkthrough](docs/coding-examples.md#try-this-repository) distinguishes Jev’s routing request from a Radius web search when Brave returns HTTP 429 or 403.
+
 ## v0.1.13 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.13/Pi-WezTerm-Windows.zip) and extract the whole folder. Run **Install.cmd** for Pi and Windows together or **Install-Terminal.cmd** for Windows alone.
