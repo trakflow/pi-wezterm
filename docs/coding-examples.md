@@ -78,11 +78,13 @@ Run node --test tests/search.test.mjs. Leave the patch uncommitted.
 **Pi 2** · Focus the original Pi pane and press **Ctrl+Alt+N**. The new writer starts at the committed HEAD in its own worktree. It won’t see Pi 1’s pending test.
 
 ```text
-In tests/editor.test.mjs, simulate two connected VS Code windows.
-The preferred window’s CLI exits zero but writes "closed" to stderr.
-Verify that openTarget tries the other window and reports "reused".
-Check the socket order using the existing mocks. Run node --test
-tests/editor.test.mjs. Leave the patch uncommitted.
+In tests/editor.test.mjs, test openTarget on a file inside one of two
+connected workspaces. List the unrelated window first. Give each window
+a distinct CLI path and socket. The matching window’s CLI exits zero but
+writes "closed" to stderr. The other succeeds. Assert "reused" and the
+exact CLI, socket and file arguments on both attempts, matching window
+first. Use the existing mocks. Run node --test tests/editor.test.mjs.
+Leave the patch uncommitted.
 ```
 
 **Check the isolation.** Run `piw sessions harness` in PowerShell. Open a Bash split from each writer and run these commands in each split.
@@ -120,10 +122,12 @@ For two Tintin reviewers, use a **writer tab**. The restricted review tab cannot
 
 ```text
 /skill:team Review the changes since v0.1.4 with two read-only Tintin
-reviewers. Have one check whether the search test catches an unwanted
-fallback or cooldown after a 403. Have the other check whether the
-editor test proves which socket was used. Cite each file and line.
-Report missing coverage and leave the checkout unchanged.
+reviewers in parallel. Give both the base commit ID and current HEAD.
+Ask each to check the comparison with piw_diff before citing assertions.
+Have one check whether the search test catches fallback or cooldown after
+a 403. Have the other check whether the editor test catches a skipped sort
+and proves which CLI and socket were tried first. Report missing coverage
+with file and line references. Leave the checkout unchanged.
 ```
 
 Check the activity from **PowerShell**. The second command inspects Pi 2, assuming you used a fresh project with two writers.
@@ -144,7 +148,7 @@ git status --short
 node --test tests/search.test.mjs tests/editor.test.mjs
 ```
 
-Expect a clean checkout and **31 passing tests**. Check the socket order assertion in particular. Both a premature return on the closed socket and a successful retry can report `"reused"`. The recorded sequence shows whether the CLI tried the preferred socket first and then retried on the other one.
+Expect a clean checkout and **31 passing tests**. Check the socket order assertion in particular. Both a premature return on the closed socket and a successful retry can report `"reused"`. Listing the unrelated window first makes the test fail if the sort disappears. Check that each attempt pairs the right CLI with its socket and keeps the same file target.
 
 ## Coding prompts for all 25 skills
 

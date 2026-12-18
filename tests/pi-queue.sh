@@ -13,6 +13,25 @@ unset RADIUS_API_KEY PIW_HISTORY_DIR PIW_RUN_ID PIW_SESSION PIW_WORK_MODE TMUX
 mkdir -p profile/{agents,extensions} sessions
 printf '%s\n' '{"maxConcurrent":1,"worktreeIsolation":false,"sessionLayout":"per-parent"}' >profile/subagents.json
 printf '%s\n' '{"packages":["/root/.pi/agent/npm/node_modules/@tintinweb/pi-subagents"]}' >profile/settings.json
+# Exercise first-turn tool discovery. With --no-mcp the reviewer can appear
+# restricted even when a configured server would activate Code Mode on startup.
+cat >profile/mcp.json <<'JSON'
+{"mcpServers":{"fixture":{"command":"python3","args":["-u","fixture.py"],"exposure":"codemode"}}}
+JSON
+cat >fixture.py <<'PY'
+import json, sys
+for line in sys.stdin:
+    request = json.loads(line)
+    if "id" not in request:
+        continue
+    result = {}
+    if request["method"] == "initialize":
+        result = {"protocolVersion": request["params"]["protocolVersion"], "capabilities": {"tools": {}},
+                  "serverInfo": {"name": "fixture", "version": "1"}}
+    elif request["method"] == "tools/list":
+        result = {"tools": [{"name": "echo", "description": "Test fixture", "inputSchema": {"type": "object"}}]}
+    print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}))
+PY
 cp "$installed/extensions/piw-tintin.js" profile/extensions/
 app=$(dirname "$(readlink -f /opt/piw/check.sh)")
 cp "$app/pi-instructions.md" profile/AGENTS.md
@@ -127,7 +146,7 @@ export default function (pi) {
   });
 }
 JS
-timeout 60 "$pi" --offline --no-mcp --model localqueue/fixture --session-dir "$tmp/sessions" -p DRIVER </dev/null
+timeout 60 "$pi" --offline --model localqueue/fixture --session-dir "$tmp/sessions" -p DRIVER </dev/null
 python3 - <<'PY'
 from pathlib import Path
 import json
@@ -137,7 +156,7 @@ for f in Path("sessions").rglob("*.jsonl"):
     rows = [json.loads(line) for line in f.read_text().splitlines()]
     messages = [row["message"] for row in rows if "message" in row]
     histories.append([m["content"][0]["text"] for m in messages if m["role"] == "user"])
-    if histories[-1][:1] == ["RUN_BRAVO"]:
+    if histories[-1][:1] in (["DRIVER"], ["RUN_BRAVO"]):
         # Pi records the actual tool list and later updates in system messages.
         tools = set()
         for m in messages:
@@ -145,7 +164,10 @@ for f in Path("sessions").rglob("*.jsonl"):
                 tools.difference_update(t["name"] for t in m.get("toolsRemoved", []))
                 tools.update(t["name"] for t in m.get("toolsAdded", []))
             if m["role"] == "assistant":
-                assert tools == {"read", "grep", "find", "ls", "piw_diff"}, tools
+                if histories[-1][0] == "DRIVER":
+                    assert "codemode" in tools, tools
+                else:
+                    assert tools == {"read", "grep", "find", "ls", "piw_diff"}, tools
     results.extend(m["isError"] for m in messages
                    if m["role"] == "toolResult" and m.get("toolName") == "steer_subagent")
 assert results == [True, False], results
@@ -156,5 +178,5 @@ print("OK coordinator sees that the queued job is already assigned")
 for role in ("implementer", "reviewer"):
     assert Path(role + "-guidance").is_file(), "Missing guidance in real " + role + " prompt"
 print("OK both Tintin roles received independent test guidance")
-print("OK reviewer has only file inspection and piw_diff")
+print("OK MCP enables Code Mode for the writer while the reviewer keeps only five inspection tools")
 PY

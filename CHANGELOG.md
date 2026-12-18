@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.7 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.7/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- The stock Tintin reviewer now skips MCP startup. This keeps Code Mode out of reviews from the first turn, even when an MCP server enables it for the writer. Customised reviewer files keep their existing settings.
+- The [parallel coding example](docs/coding-examples.md#make-two-changes-in-parallel) lists the unrelated VS Code window first. The test now catches a missing sort and checks the executable, socket and file arguments on both attempts.
+- The [independent review example](docs/coding-examples.md#ask-for-two-independent-reviews) asks both reviewers to verify the same base commit and HEAD with `piw_diff` before citing the assertions they checked.
+- A local MCP test server exercises startup with real Pi and Tintin sessions. The test checks that writers retain Code Mode and reviewers have only their five inspection tools on every turn.
+
 ## v0.1.6 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.6/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

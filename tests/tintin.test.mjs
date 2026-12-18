@@ -67,7 +67,8 @@ test("both unmodified roles gain independent guidance for testing competing rule
     assert.match(current, expected);
     assert.match(current, /each final output independently.*groups combine.*fallback favours the opposite outcome.*boundary values/);
     assert.match(current, /group order.*overall order.*both outcomes.*same answer.*individually valid.*formatting limit/);
-    const v015 = current
+    const v016 = current.replace("exclude_extensions: builtin:mcp\n", "");
+    const v015 = v016
       .replace("ext:piw-tintin/piw_diff", "bash")
       .replace(/Use piw_diff .*?pending edits only\. /, "Use bash only for read-only file and Git inspection. ")
       .replace(/Verify each path:line .*?as predictions\. /, "");
@@ -78,7 +79,7 @@ test("both unmodified roles gain independent guidance for testing competing rule
       .replace("Report which assertion distinguishes the outcomes or, if no assertion would fail,", "If no assertion would fail,");
     const original = previous.replace(addition, "");
     const releases = [original, previous, lastRelease];
-    if (role === "reviewer") releases.push(v015);
+    if (role === "reviewer") releases.push(v015, v016);
     assert.equal(new Set([...releases, current]).size, releases.length + 1);
     for (const stock of releases) {
       writeFileSync(file, stock + "Personal instructions");
@@ -99,6 +100,8 @@ test("a stock reviewer upgrades to evidence-based review and custom reviewers st
   assert.match(current, /Do not run project code, tests, probes, setup or installs/);
   assert.match(current, /test command, revision and result.*missing or stale results.*writer any checks/);
   assert.match(current, /^tools: read, grep, find, ls, ext:piw-tintin\/piw_diff$/m);
+  assert.match(current, /^exclude_extensions: builtin:mcp$/m);
+  assert.doesNotMatch(readFileSync(join(dir, "agents/piw-implementer.md"), "utf8"), /exclude_extensions:.*builtin:mcp/);
   assert.match(current, /Use piw_diff.*base commit ID.*verify HEAD/);
   assert.match(current, /Verify each path:line.*numbered grep.*exact assertion.*earlier assertions.*predicted failures/);
   const stock = [
