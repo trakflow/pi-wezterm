@@ -259,9 +259,14 @@ run_pi() {
         export PATH="$app/commands:$PATH"
     fi
     # --continue, /new and /resume must never select a sibling tab's history.
-    local tools=+codemode
-    if [[ $PIW_WORK_MODE == review ]]; then tools=read,grep,find,ls,piw_diff; fi
-    local args=(--extension "$app/router.js" --model jev/auto --tools "$tools" --session-dir "$sessions")
+    local args=(--extension "$app/router.js" --model jev/auto)
+    if [[ $PIW_WORK_MODE == review ]]; then
+        # Inspection tabs cannot call MCP tools. Skip server startup and discovery.
+        args+=(--no-mcp --tools read,grep,find,ls,piw_diff)
+    else
+        args+=(--tools +codemode)
+    fi
+    args+=(--session-dir "$sessions")
     if compgen -G "$sessions/*.jsonl" >/dev/null; then args+=(--continue); fi
     pi "${args[@]}" || { printf 'Pi stopped with an error. Press Enter to close.\n' >&2; read -r _; exit 1; }
 }

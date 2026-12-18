@@ -189,7 +189,7 @@ VSTEST_ARTIFACTS_BASE_DIRECTORY=/custom PIW_WORK_MODE=review PIW_DIR_B64=$second
 grep -Fxq "1 /tmp" "$fixture/vstest"
 grep -Fxq "2 /custom" "$fixture/vstest"
 echo 'OK private VSTest sessions use the container default or the supplied base'
-grep -q -- '--tools read,grep,find,ls,piw_diff --session-dir .*piw-history-2$' "$fixture/log"
+grep -q -- '--model jev/auto --no-mcp --tools read,grep,find,ls,piw_diff --session-dir .*piw-history-2$' "$fixture/log"
 grep -Fq "2 $fixture/work/Project & two" "$fixture/dirs"
 grep -q 'mock-agent --extension .*piw-history-2$' "$fixture/log"
 [[ $before -eq $(grep -c 'mock-agent update' "$fixture/log") ]]

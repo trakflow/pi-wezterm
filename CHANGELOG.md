@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.8 — 2026-12-18
+
+[Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.8/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.
+
+- **Review current files** tabs skip MCP startup. This removes the warning about unreachable tools and keeps the five inspection tools available. Writer tabs retain MCP and Code Mode.
+- The [README](README.md#how-pi-picks-a-model) walks through Jev’s model choice, Radius, Code Mode and search routing. The Microsoft Learn example now calls the MCP tool directly. The Daily Skills prompts leave edits uncommitted for review.
+- The [independent review walkthrough](docs/coding-examples.md#ask-for-two-independent-reviews) shows how to check two Tintin reviewers’ predictions. The writer introduces one fault per disposable copy and checks the first failing assertion against the stack trace.
+- The [pagination challenge](docs/coding-examples.md#design-an-api) keeps the data fixed across requests so you can isolate the effect of tied timestamps.
+
 ## v0.1.7 — 2026-12-18
 
 [Download the Windows ZIP](https://github.com/trakflow/pi-wezterm/releases/download/v0.1.7/Pi-WezTerm-Windows.zip), extract it and run **Install.cmd**.

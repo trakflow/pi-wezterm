@@ -93,7 +93,7 @@ The [terminal configuration](app/appearance.lua) pairs Nightfox with 19 pt JetBr
 
 ## How Pi picks a model
 
-Pi starts in **`jev/auto`**. You can ask “Why does page 1 return `[30]`?” and then “Redesign pagination so concurrent inserts can’t skip items” in the same tab. Pi can use a different model for each request.
+Pi starts in **`jev/auto`**. On a disposable copy of the failing example, ask “Why does page 1 return `[30]`?” and then “Redesign pagination so concurrent inserts can’t skip items.” The second request can change the API and tests. Jev can pick a different model for each request or keep the same one.
 
 [**Radius**](https://radius.earendil.com/) gives Pi access to multiple models through one account. Automatic routing needs **Jev** and at least two compatible chat models enabled. Jev’s decision and the selected model’s response use the same Radius key. Each call can incur charges.
 
@@ -135,7 +135,7 @@ Each project has its own connections, shared by its Pi tabs. Run the setup comma
 
 | Connection | How to enable it | What to ask Pi |
 | --- | --- | --- |
-| Microsoft Learn | Enabled by default | “Use Microsoft Learn to find a C# example of cancelling an HTTP request. Cite the API docs.” |
+| Microsoft Learn | Enabled by default | “Use Code Mode to call the Microsoft Learn MCP tool `microsoft_docs_search` for a C# example of cancelling an HTTP request. Cite the API docs. Skip `web_search`. If the MCP call fails, report the error.” |
 | Radius web search | Uses the project’s Radius key. An admin must [enable web search](https://radius.earendil.com/o/-/web-search) for the organisation | “Use `web_search` with provider `radius` only to find the Node.js test reporter docs.” |
 | Brave Search | `piw brave` tests and saves a shared key for new projects. Link an existing project with `piw mcp pager -Brave` | “Use `web_search` with provider `brave` only to find recent posts on testing cursor pagination.” |
 | Read-only GitHub MCP | Run `piw mcp pager -GitHub` and enter a read-only token scoped to the repositories you need | “Use GitHub MCP to read issue 42 in OWNER/REPO and turn its acceptance criteria into test cases.” |
@@ -157,12 +157,12 @@ On a recognised credit, quota or rate limit, automatic search can try the other 
 
 ## Daily Skills
 
-Describe a change in your own words and Pi can choose a [Trakflow Daily Skill](https://github.com/trakflow/daily-skills). To request a specific method, send one of these prompts in a Pi writer.
+Describe a change in your own words and Pi can choose a [Trakflow Daily Skill](https://github.com/trakflow/daily-skills). To try three skills in sequence, start with the [failing example](#fix-a-failing-test) in a Git checkout. Commit the two original files locally before the fix so the review has a baseline. Send one prompt at a time in a Pi writer.
 
 ```text
-/skill:debug Trace why page 1 skips the first two items. Reproduce it before editing.
-/skill:tdd Make page 0 throw a RangeError. Show the failing test before fixing page.mjs.
-/skill:review Check the pending diff for skipped or repeated items. Cite file and line.
+/skill:debug Trace why page 1 skips the first two items. Reproduce it before fixing it. Leave the edits uncommitted and local.
+/skill:tdd Make page 0 throw a RangeError. Show the failing test before fixing page.mjs. Leave all edits uncommitted and local.
+/skill:review Check the pending diff for skipped or repeated items. Cite file and line. Leave the checkout unchanged.
 ```
 
 | Coding task | Skills |

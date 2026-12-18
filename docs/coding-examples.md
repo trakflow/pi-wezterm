@@ -126,8 +126,9 @@ reviewers in parallel. Give both the base commit ID and current HEAD.
 Ask each to check the comparison with piw_diff before citing assertions.
 Have one check whether the search test catches fallback or cooldown after
 a 403. Have the other check whether the editor test catches a skipped sort
-and proves which CLI and socket were tried first. Report missing coverage
-with file and line references. Leave the checkout unchanged.
+and proves which CLI and socket were tried first. Ask each to predict the
+first failing assertion for each fault. Report gaps with file and line
+references. Leave the checkout unchanged.
 ```
 
 Check the activity from **PowerShell**. The second command inspects Pi 2, assuming you used a fresh project with two writers.
@@ -138,6 +139,18 @@ piw activity harness -PiSession 2
 ```
 
 Look for two `piw-reviewer` workers marked complete in Pi 1’s activity. Each reviewer should cite the assertion it inspected. Reviewers read the code and predict which assertions would fail. The writer runs the tests.
+
+To verify those predictions, send this follow-up to **Pi 1**. Check the first failing assertion because a test can stop before it reaches the line a reviewer cited.
+
+```text
+As the writer, check the reviewers’ predictions in disposable copies of HEAD
+outside the checkout. First confirm both test files pass. Then introduce
+one fault per copy. Allow fallback on a Brave 403, set a cooldown on a Brave
+403 without fallback, and remove the editor sort. Run the relevant new test
+alone in each copy. Compare its first failing assertion with the prediction.
+Cite the assertion line from the stack trace.
+Remove your copies. Leave the checkout unchanged.
+```
 
 In **Bash** in the integrated checkout, check the citations against the numbered source, look for unexpected edits and rerun both files.
 
@@ -172,7 +185,7 @@ These are independent prompts for your own codebase. The events API, CLI and mig
 | `/skill:survey` | Draft questions for the mobile and backend teams about resuming an interrupted sync. Use the same lost connection example for both. |
 | `/skill:map` | Map which decisions about ordering, cursor expiry and offline clients must come before we can freeze the response schema. |
 | `/skill:compare` | Compare offsets and keyset pagination for a million events. Evaluate inserts, backwards navigation and index cost for each. |
-| `/skill:challenge` | Can the same event ID appear on two pages of `GET /events` when we use offsets and sort only by timestamp? Use a fixed dataset with tied timestamps. Show both requests, the row order for each query and the IDs returned. |
+| `/skill:challenge` | Can an ID repeat across two `GET /events` pages with offset pagination and timestamp-only sorting? Keep the same rows and timestamps for both requests. No inserts, updates or deletes. Show two legal tie orders, the offsets, page sizes and IDs returned. Distinguish a possible ordering from one you actually observed. |
 
 ### Plan the change
 
